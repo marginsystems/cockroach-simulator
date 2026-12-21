@@ -66,3 +66,9 @@ Run `node measure.mjs` from the repository root after changing either rig, the w
 5. Rebuild and test. Inspect the lit and shaded sections of the crossing and their reflections while moving. Start the playtest muted. Confirm that thin antennae and bright reflected edges remain stable at the intended display resolution.
 
 When sound is enabled, a second loop adds indistinct crowd chatter. Six stereo conversations pass from side to side with a randomized gap between exchanges. Getting stepped on or reaching the apple fades the current pair and cues a reaction. A nine-second cooldown prevents repeated jokes on quick retries. Audio files load independently after the first sound toggle.
+
+### Pedestrians in a hurry
+
+[traffic.js](../traffic.js) maps simulation time to distance along the street. Each walker has a different rhythm. A smooth speed ramp brings some walkers to a stop during double support. People approaching the runner step aside, and the first waits as he runs past. Footfall warnings sample the same distance curve as the character animation and solve for the next landing time.
+
+The commuter uses the 49-frame Neutral_FR capture from Coastline, rotated to right heel strike. His free arm follows the capture while the other carries the case. His shoes can both leave the pavement during flight. Run `node measure.mjs` after changing the gait or footwear to regenerate the contact samples.

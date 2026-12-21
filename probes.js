@@ -22,7 +22,7 @@ export async function loadProbes(url) {
 export function lightActors(scene, probes) {
   const configured = new Set()
   scene.traverse(object => {
-    if (!object.isSkinnedMesh && !object.isInstancedMesh) return
+    if (!object.isSkinnedMesh && !object.isInstancedMesh && !object.userData.streetLight) return
     const material = object.material
     if (!material.isMeshStandardMaterial || configured.has(material)) return
     configured.add(material)

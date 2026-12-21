@@ -11,7 +11,8 @@ const looks=[
  ['boot',0x312724,0x191517,0x241e18,0x4a392b,0x211d19],
  ['high',0xe4dfd4,0x234c84,0xf2eee3,0xf9f5ea,0x203962],
  ['track',0x2a634c,0xe6dfc5,0xeee5ce,0xe3d7ba,0x61412c],
- ['court',0xe5b5ac,0x862b43,0xeedbd6,0xefe6da,0xb29081]
+ ['court',0xe5b5ac,0x862b43,0xeedbd6,0xefe6da,0xb29081],
+ ['oxford',0x281e1b,0x1b1513,0x342922,0x452d20,0x151212]
 ]
 const cache=new Map()
 const V=T.Vector3
@@ -57,7 +58,7 @@ function build(shoe,female,index){
      geo.setIndex(tri);geo.computeVertexNormals();add(geo,c)
    }
    const shape=[[-71,14],[-67,38],[-54,51],[-30,55],[10,54],[55,51],[95,56],[135,60],[167,57],[192,48],[207,32],[215,8]]
-   const base=heavy?26:style==='track'?15:21
+   const base=heavy?26:style==='oxford'?13:style==='track'?15:21
    last(shape.map(([d,w])=>[d,w+1,heavy?3:-4+Math.max(0,d-165)*.17,10+Math.max(0,d-165)*.13]),rubber)
    last(shape.map(([d,w])=>[d,w+2,4+Math.max(0,d-165)*.15,base+Math.max(0,d-165)*.13]),sole)
    last(shape.map(([d,w])=>[d,w+2,base-4+Math.max(0,d-165)*.13,base-2+Math.max(0,d-165)*.13]),heavy?0xe7b460:rubber)
@@ -111,7 +112,7 @@ export function fit(shoe,female,index){
  const key=index+':'+female
  if(!cache.has(key))cache.set(key,build(shoe,female,index))
  shoe.geometry=cache.get(key)
- shoe.material=new T.MeshStandardMaterial({vertexColors:true,roughness:looks[index][0]==='boot'?.39:.62})
+ shoe.material=new T.MeshStandardMaterial({vertexColors:true,roughness:index===8?.29:looks[index][0]==='boot'?.39:.62})
  shoe.material.onBeforeCompile=s=>{
    s.vertexShader='varying vec3 boot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nboot=position;')
    s.fragmentShader='varying vec3 boot;\n'+s.fragmentShader.replace('#include <color_fragment>',`

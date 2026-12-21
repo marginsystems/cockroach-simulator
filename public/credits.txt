@@ -10,7 +10,7 @@ Pedestrian assets adapted from Coastline https://github.com/marginsystems/coastl
 The civilian cast uses MakeHuman MPFB and MakeHuman system assets, Quaternius Universal Base Characters and Universal Animation Library 2 Standard, CC0.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 https://quaternius.com/packs/universalbasecharacters.html
-Walking motion adapted from Neutral_FW in 100STYLE by Ian Mason, Sebastian Starke and Taku Komura. Retargeted by Coastline. Extracted, normalized and resampled for shoe contact in this game.
+Walking and running motion adapted from Neutral_FW and Neutral_FR in 100STYLE by Ian Mason, Sebastian Starke and Taku Komura. Retargeted by Coastline. Extracted, normalized and resampled for shoe contact in this game.
 https://www.ianxmason.com/100style/
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
 

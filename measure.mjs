@@ -7,12 +7,13 @@ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:256,hei
 import {groundedWalk,prepare} from './walk.js'
 const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(fs.readFileSync('public/civilians.glb').buffer,'')
 let data={}
-for(let sex of ['man','woman']){
- const root=prepare(scene.getObjectByName(sex)),m=new T.AnimationMixer(root)
+for(let sex of ['man','woman','runner']){
+ const running=sex==='runner'
+ const root=running?scene.getObjectByName("man"):prepare(scene.getObjectByName(sex)),m=new T.AnimationMixer(root)
  const shoes=root.getObjectByName('Footwear')
- const clip=groundedWalk(root,fs.readFileSync('public/walk.bin').buffer)
+ const clip=groundedWalk(root,fs.readFileSync(running?'public/rush.bin':'public/walk.bin').buffer,running)
  data[sex]=[]
- for(let style=0;style<8;style++){
+ for(let style=running?8:0;style<(running?9:8);style++){
  fit(shoes,sex==='woman',style)
  const groups=[[],[]]
  scene.updateMatrixWorld(true)
@@ -21,7 +22,7 @@ for(let sex of ['man','woman']){
  groups[+(v.x>0)].push(i)
  }
  m.clipAction(clip).play()
- data[sex][style]=Array.from({length:100},(_,i)=>{
+ data[sex][running?0:style]=Array.from({length:100},(_,i)=>{
  m.setTime(i/100);scene.updateMatrixWorld(true)
  const feet=groups.map(g=>{
  let box=new T.Box3()

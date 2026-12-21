@@ -33,12 +33,13 @@ export async function load(asset){
      if(!r.ok)throw new Error('Walk data unavailable')
      return r.arrayBuffer()
    }),
+   fetch(asset('./rush.bin')).then(r=>{if(!r.ok)throw Error('Run data unavailable');return r.arrayBuffer()}),
    model('chips.glb'),
    ...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k=>model(k+'.gltf'))
  ])
  start(values)
 }
-function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
+function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...props]){
  sky.mapping=hdr.mapping=T.EquirectangularReflectionMapping
  sky.colorSpace=T.SRGBColorSpace
  scene.background=sky;scene.environment=hdr;scene.environmentIntensity=.56;scene.backgroundIntensity=.91
@@ -71,7 +72,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
  const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91)
  const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big){road.splash(x,z,t,big,big?Math.PI/2:heading);water.burst(x,z,big);if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
- const walkers=crowd(scene,cast.scene,motion,shadow,fx)
+ const walkers=crowd(scene,cast.scene,motion,shadow,fx,rush)
  lightActors(scene,probes)
  const bestKey=()=>'roach-best-'+stage
  function readBest(){try{record=Number(localStorage.getItem(bestKey()))||0}catch{record=0}}
@@ -208,6 +209,16 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  eye.set(p.x-angle,height+p.y*.74+reveal*.104+Math.sin(t*150)*shake+(moving?.0012*Math.sin(t*34):0),p.z+back+boost*.12-reveal*.046)
  target.set(p.x+angle*.63+hitSide*.049*reveal,(mode===1?.033:.011)+p.y*.55,p.z-(mode===2?.184:.132)*(1-reveal)+velocity.y*.031)
  camera.fov=fov+boost*37-reveal*16+5*flat*(1-reveal)
+ // Let the opening glance take in the rush above the roach. Settle into
+ // the normal chase angle as soon as the player leaves the starting spot.
+ if(mode===0&&stage===1){
+   const glance=(1-T.MathUtils.smoothstep(elapsed,1.84,3.25))*
+     (1-T.MathUtils.smoothstep(p.length(),.03,.41))*(1-flat)
+   eye.y-=.044*glance
+   eye.z+=.023*glance
+   target.y+=.068*glance
+   camera.fov+=9*glance
+ }
  }
  camera.position.copy(eye);camera.lookAt(target);camera.rotateZ(-angle*.4+shake*1.25*Math.sin(t*127))
  walkers.present(camera)

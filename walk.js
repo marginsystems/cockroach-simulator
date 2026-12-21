@@ -12,7 +12,17 @@ export function prepare(root){
 
 // Retarget the captured gait against each rig's own neutral ankle, rather
 // than assuming the two bind poses have the same foot-to-shin angle.
-export function groundedWalk(root, bytes) {
+export function groundedWalk(root, bytes, running=false) {
+ if(running){
+   // Rotate Neutral_FR to the right heel strike (frame 36 of 48).
+   const src=new Float32Array(bytes),rotated=new Float32Array(src.length)
+   const stride=src.length/49
+   for(let i=0;i<=48;i++){
+     const at=((i+36)%48)*stride
+     rotated.set(src.subarray(at,at+stride),i*stride)
+   }
+   bytes=rotated.buffer
+ }
  const clip=walking(bytes), mixer=new T.AnimationMixer(root)
  const feet=['R','L'].map(side=>{
    const foot=root.getObjectByName('DEF-foot'+side), toe=root.getObjectByName('DEF-toe'+side)
@@ -27,15 +37,16 @@ export function groundedWalk(root, bytes) {
      const u=(t+k*.5)%1
      const smooth=(a,b)=>T.MathUtils.smoothstep(u,a,b)
      // Heel strike, planted midstance, toe roll and relaxed swing.
-     const pitch=-.16*(1-smooth(0,.11))+.56*smooth(.36,.63)-.72*smooth(.66,.91)
-     const lift=.052*Math.sin(Math.PI*smooth(.56,1))
+     const pitch=running?-.12*(1-smooth(0,.07))+.86*smooth(.24,.51)-.98*smooth(.57,.94):-.16*(1-smooth(0,.11))+.56*smooth(.36,.63)-.72*smooth(.66,.91)
+     const lift=running?.152*Math.sin(Math.PI*smooth(.32,1)):.052*Math.sin(Math.PI*smooth(.56,1))
      const world=foot.getWorldPosition(new T.Vector3())
      const lever=pitch<0 ? -.067 : .204
      const sole=ankle.y+.004
      world.y=lift+sole*Math.cos(pitch)+lever*Math.sin(pitch)
      // Lock the midsole to the road while weight is on this leg.
-     const stance=1-smooth(.39,.57)+smooth(.91,1)
-     world.z=T.MathUtils.lerp(world.z,.246-1.276478*(u>.91?u-1:u)+lever*(1-Math.cos(pitch))+sole*Math.sin(pitch),stance)
+     const stance=running?1-smooth(.29,.49)+smooth(.84,1):1-smooth(.39,.57)+smooth(.91,1)
+     const plant=running?.236-1.5*(u>.84?u-1:u):.246-1.276478*(u>.91?u-1:u)
+     world.z=T.MathUtils.lerp(world.z,plant+lever*(1-Math.cos(pitch))+sole*Math.sin(pitch),stance)
      positions.push(...foot.parent.worldToLocal(world).toArray())
      const q=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),pitch).multiply(rest)
      rotations.push(...foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q).toArray())

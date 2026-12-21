@@ -55,3 +55,56 @@ test('all shoes plant flat and stay planted without skating through midstance',(
    }
  }
 })
+
+import {itinerary,pathZ,rushX,travel,strides,wrap} from './traffic.js'
+
+test('the running commuter has an airborne phase and planted dress shoes',()=>{
+ const samples=JSON.parse(readFileSync('soles.json')).runner[0]
+ assert.ok(samples.some(pair=>pair.every(foot=>foot[1]>.014)))
+ for(const foot of [0,1]){
+   const start=50*foot+8
+   for(let i=0;i<16;i++){
+     const [,h,z]=samples[start+i][foot]
+     assert.ok(Math.abs(h)<.001)
+     assert.ok(Math.abs(z+i*.015-samples[start][foot][2])<.001)
+   }
+ }
+})
+
+test('a pedestrian waits on two feet for the commuter, then resumes',()=>{
+ const walker=itinerary(3,0,.96)
+ const distance=travel(walker,2.45)
+ for(const t of [2.1,2.45,2.8]){
+   assert.ok(Math.abs(travel(walker,t)-distance)<1e-6)
+   assert.ok(Math.abs(strides(walker,travel(walker,t))-.032)<1e-6)
+ }
+ assert.ok(Math.abs(walker.sign*distance-rushX(2.45))<.01)
+ assert.ok(travel(walker,3.75)>distance+.25)
+ const other=itinerary(3,1,.96)
+ const gap=t=>Math.abs(wrap(other.sign*travel(other,t)-rushX(t)))
+ let passing=false,apart=false
+ for(let t=0;t<10;t+=.02){
+   const z=pathZ(other,travel(other,t),t)
+   if(gap(t)<.5){assert.ok(z< -3.14);passing=true}
+   if(gap(t)>4){assert.ok(z> -3);apart=true}
+ }
+ assert.ok(passing&&apart)
+})
+
+test('individual rhythms preserve order and clearance around the street loop',()=>{
+ for(let lane=0;lane<9;lane++){
+   const people=Array.from({length:lane===3?4:6},(_,j)=>
+     itinerary(lane,j,((j+lane)%2===0?.89:.96)+.12*((lane*6+j)*7%13)/13))
+   const rates=people.map(a=>travel(a,.1)-travel(a,0))
+   assert.ok(Math.max(...rates)-Math.min(...rates)>.005)
+   for(let i=0;i<2400;i++){
+     const t=i*.05
+     const positions=people.map(a=>travel(a,t))
+     for(const [j,d] of positions.entries()){
+       const step=travel(people[j],t+.05)-d
+       assert.ok(step>=-1e-9&&step<.12)
+       assert.ok(Math.abs(wrap(positions[(j+1)%people.length]-d))>1)
+     }
+   }
+ }
+})

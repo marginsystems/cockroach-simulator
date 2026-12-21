@@ -10,6 +10,8 @@ export function optics(canvas,scene,camera){
  const samples=supports4x?4:0
  const scale=supports4x?1:2
  const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
+ scene.matrixWorldAutoUpdate=false
+ reflection.resolveDepthBuffer=false
  const target=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
  const post=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={frame:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},speed:{value:0},focus:{value:.27},opening:{value:1}}
@@ -59,6 +61,7 @@ export function optics(canvas,scene,camera){
  camera.updateProjectionMatrix();camera.updateMatrixWorld()
  mirror.copy(camera);mirror.position.y*=-1
  camera.getWorldDirection(dir);dir.y*=-1;mirror.up.set(0,1,0);mirror.lookAt(dir.add(mirror.position))
+ scene.updateMatrixWorld()
  ground.visible=false;renderer.setRenderTarget(reflection);renderer.render(scene,mirror)
  ground.visible=true;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(target);renderer.render(scene,camera)
  renderer.setRenderTarget(null);renderer.render(post,screen)

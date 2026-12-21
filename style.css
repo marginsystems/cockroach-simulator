@@ -17,8 +17,9 @@ em{display:block;font:italic .78em/.98 Georgia,serif;letter-spacing:-.05em;color
 p{font-size:clamp(16px,1.45vw,26px);max-width:min(26em,43vw);line-height:1.42;margin:0 0 1.55em;text-shadow:0 1px 8px #000}
 button{cursor:pointer;border:0;color:inherit;font:700 14px Barlow;justify-content:center}
 button:focus-visible{outline:3px solid white;outline-offset:4px}
-#play{font-size:clamp(14px,1.18vw,20px);background:var(--gold);color:#171615;letter-spacing:.02em;gap:2em;padding:1.1em 1.75em;border-radius:3em;box-shadow:0 6px 34px #08090645;transition:transform .2s,background .2s}
-#play:enabled:hover{background:#ffde98;transform:translateX(5px)}
+#play{font-size:clamp(18px,1.32vw,23px);background:#63371f;color:#fff4df;border:1px solid #bc8660;min-height:44px;gap:.68em;padding:.46em .94em;border-radius:.65em;box-shadow:0 6px 34px #08090645;transition:transform .2s,background .2s}
+#play:enabled:hover{background:#7b4528;transform:translateX(2px)}
+#play svg{width:1.08em;height:1.08em}
 #play:disabled{cursor:wait}
 svg{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 header{position:absolute;top:4vh;right:3vw;gap:10px;z-index:3}
@@ -36,4 +37,4 @@ footer span{gap:.7em}kbd{font:700 .84em Barlow;letter-spacing:.08em;border:1px s
 [hidden]{display:none!important}
 @media(pointer:coarse){footer{display:none}#stick,#jump,#boost{position:absolute;display:grid;place-items:center;bottom:10%;width:90px;height:90px}#stick{left:6%;border-radius:50%;border:1px solid #fff8;background:#1114}#stick i{width:36px;height:36px;background:#fffd;border-radius:50%}#jump{right:7%;bottom:calc(10% + 102px);width:72px;height:72px}#boost{right:6%;background:var(--gold);color:#141414}}
 @media(max-aspect-ratio:1/1){h1{font-size:15.5vw}p{max-width:88vw}main{top:35%}#shade{background:linear-gradient(#070907cf,transparent 85%)}#track{left:4%;transform:none;font-size:13px;gap:8px}#track .meter{width:16vw}footer{flex-wrap:wrap;gap:12px}}
-@media(max-height:530px){#tag,#record,footer{display:none}p{margin-bottom:12px;font-size:14px}#play{padding:.7em 1.3em}}
+@media(max-height:530px){#tag,#record,footer{display:none}p{margin-bottom:12px;font-size:14px}}

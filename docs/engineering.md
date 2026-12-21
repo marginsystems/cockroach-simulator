@@ -47,7 +47,7 @@ The final pass reconstructs distance from depth, keeps focus near the cockroach 
 
 [audio.js](../audio.js) creates a Web Audio context on the first sound toggle. Looping street ambience and running sounds use gain ramps. Steps vary in pitch and fall off with distance. Splashes, dashes and impacts are triggered by simulation events.
 
-[vite.config.js](../vite.config.js) splits scene files into pieces of at most 192 KiB and uses gzip when it saves more than 4%. [scans.js](../scans.js) starts twelve download workers alongside the renderer import, interleaves the files and retries stalled pieces. Each received block resets the inactivity timer. The loader reassembles each file, decompresses it when needed, checks its length and releases temporary object URLs after loading. The [build tests](../check.test.js) compare reconstructed files byte for byte with the sources.
+[vite.config.js](../vite.config.js) splits scene files into pieces of at most 192 KiB and uses gzip when it saves more than 4%. [scans.js](../scans.js) starts twelve download workers alongside the renderer import, interleaves the files and retries stalled pieces. Each received block resets the inactivity timer. A failed or silent renderer import gets one fresh URL after at most 12 seconds. Only the winning module initializes WebGL. On failure the loader cancels pending downloads, releases temporary URLs and keeps Reload visible. The loader reassembles each file, decompresses it when needed, checks its length and releases temporary object URLs after loading. The [build tests](../check.test.js) compare reconstructed files byte for byte with the sources.
 
 ## Rebuilding generated data
 

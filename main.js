@@ -1,3 +1,4 @@
+import {imprint} from './impact.js'
 import {loadProbes,lightActors} from './probes.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -11,11 +12,13 @@ import {soundtrack} from './audio.js'
 
 const $=selector=>document.querySelector(selector),V=T.Vector3,clamp=T.MathUtils.clamp
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.004,65)
-const display=optics($('#world'),scene,camera),sound=soundtrack()
-$('#sound').onclick=sound.toggle
+let display
+const sound=soundtrack()
 const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
-export async function load(asset){
- $('#label').textContent='Preparing street'
+export async function load(asset,signal){
+ try{display=optics($('#world'),scene,camera)}
+ catch(cause){throw new Error('Could not start WebGL 2',{cause})}
+ $('#sound').onclick=sound.toggle
  loader.manager.setURLModifier(asset)
  const model=async name=>{
    const response=await fetch(asset('./'+name))
@@ -37,6 +40,8 @@ export async function load(asset){
    model('chips.glb'),
    ...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k=>model(k+'.gltf'))
  ])
+ signal.throwIfAborted()
+ if(display.renderer.getContext().isContextLost())throw Error("WebGL context lost")
  start(values)
 }
 function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...props]){
@@ -63,6 +68,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
  diffuseColor.rgb=vec3(shell.r*.69+shell.g*.11,shell.r*.147+shell.g*.48,shell.r*.043+shell.b*.51);
  `)
  }}})
+ const strike=imprint(scene,bug)
  const mixer=new T.AnimationMixer(bug)
  mixer.clipAction(insect.animations[0]).play()
  const contact=shadow(.059,.09,.95)
@@ -71,7 +77,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
  let vertical=0,impact=0,hitSide=1
  const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
  const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91)
- const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big){road.splash(x,z,t,big,big?Math.PI/2:heading);water.burst(x,z,big);if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
+ const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big,sign,width,roll){road.splash(x,z,t,big,big?Math.PI/2:heading,width);water.burst(x,z,big,sign,width,roll);if(roll)return;if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
  const walkers=crowd(scene,cast.scene,motion,shadow,fx,rush)
  lightActors(scene,probes)
  const bestKey=()=>'roach-best-'+stage
@@ -94,6 +100,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
  function begin(){
  if(state==='play'||state==='impact')return
  if(state!=='pause'){
+ strike.reset()
  if(state==='won')stage++;bonus=-3;nearMisses=0
  readBest();p.set(0,0,0);velocity.set(0,0);wasWet=false;lastSplash=-1;boost=cool=elapsed=shake=vertical=impact=angle=0;heading=Math.PI;sim=stage*.57+.28
  $('#time').textContent='0.0 s'
@@ -176,7 +183,8 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
    boost=vertical=p.y=0;velocity.set(0,0)
    $('#hud').hidden=$('#pause').hidden=true
    sound.play('smash',.71)
-   if(wet(p.x,p.z))fx.splash(p.x,p.z,true)
+   body.position.copy(p);body.rotation.set(0,heading,0)
+   strike.stamp(hit,p)
  }
  else if(playing&&p.distanceTo(new V(0,0,-6.91))<.143){
  if(!record||elapsed<record){record=elapsed;try{localStorage.setItem(bestKey(),String(record))}catch{}}
@@ -189,10 +197,9 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
  sound.update(moving&&!p.y,state)
  const flat=T.MathUtils.smoothstep(impact,0,.114)
  const reveal=T.MathUtils.smoothstep(impact,.42,1.36)
- const twitch=flat*Math.sin(impact*47)*Math.exp(-impact*2.8)
- body.position.copy(p);body.position.x+=flat*hitSide*.006
- body.rotation.set(-vertical*.18,heading+hitSide*(flat*.27+twitch*.24),twitch*.18,'YXZ')
- body.scale.set(1+.38*flat+twitch*.12,1-.89*flat+.07*twitch,1+flat*.18)
+ strike.animate(flat)
+ body.position.copy(p)
+ body.rotation.set(-vertical*.18,heading,0,'YXZ')
  contact.material.opacity=.95*Math.exp(-p.y*21)
  contact.position.set(p.x,.00065,p.z);contact.rotation.y=heading
  rim.position.copy(p).add(new V(.07,.08,-.049))
@@ -222,6 +229,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
  }
  camera.position.copy(eye);camera.lookAt(target);camera.rotateZ(-angle*.4+shake*1.25*Math.sin(t*127))
  walkers.present(camera)
+ road.clipMirror(camera)
  display.draw(road.plane,camera.position.distanceTo(p),intro?1:0,boost*4.5)
  if(state==='play'){
  const remaining=Math.hypot(p.x,p.z+6.91)

@@ -1,7 +1,8 @@
 // Time out only a silent connection. A slow transfer that is still
 // delivering bytes must not lose its progress at a fixed deadline.
-async function fetchPiece([name,length]) {
+async function fetchPiece([name,length],signal) {
  for(let attempt=0;attempt<3;attempt++){
+   signal.throwIfAborted()
    const controller=new AbortController()
    let timer
    function arm(){
@@ -10,7 +11,7 @@ async function fetchPiece([name,length]) {
    }
    try{
      arm()
-     const response=await fetch('./'+name,{signal:controller.signal})
+     const response=await fetch('./'+name,{signal:AbortSignal.any([signal,controller.signal]),cache:attempt?'reload':'default'})
      if(!response.ok)throw new Error(name+' returned '+response.status)
      const bytes=new Uint8Array(length),reader=response.body.getReader()
      let offset=0
@@ -30,8 +31,8 @@ async function fetchPiece([name,length]) {
  }
 }
 
-async function download(files){
- const urls=new Map(),jobs=[]
+async function download(urls,signal,report){
+ const files=__FILES__,jobs=[]
  for(const [name,file] of Object.entries(files)){
    file.data=[]
    file.parts.forEach((part,i)=>jobs.push({file,name,part,i}))
@@ -43,36 +44,43 @@ async function download(files){
  async function worker(){
    while(cursor<jobs.length){
      const {file,name,part,i}=jobs[cursor++]
-     const data=await fetchPiece(part)
+     const data=await fetchPiece(part,signal)
+     signal.throwIfAborted()
      file.data[i]=data
      received+=data.length
-     document.querySelector('#label').textContent='Loading '+Math.floor(received*96/total)+'%'
+     report(received===total?'Finishing downloads':'Loading '+Math.floor(received*100/total)+'%')
      file.remaining=(file.remaining??file.parts.length)-1
      if(file.remaining)continue
      const type=name.endsWith('.jpg')?'image/jpeg':'application/octet-stream'
      let blob=new Blob(file.data,{type})
      file.data=null
-     if(file.gzip)blob=await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob()
+     if(file.gzip)blob=await deadline(new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob(),15000,'Unpacking '+name)
+     signal.throwIfAborted()
      if(blob.size!==file.length)throw new Error('Bad asset '+name)
      urls.set(name,URL.createObjectURL(blob.slice(0,blob.size,type)))
    }
  }
  await Promise.all(Array.from({length:12},worker))
- return urls
 }
 
-// Start the network queue while the renderer module downloads.
-Promise.all([download(__FILES__),import('./main.js')]).then(async ([urls,game])=>{
- try{
-   await game.load(name=>urls.get(name.replace(/^\.\//,''))??name)
- }finally{
-   for(const url of urls.values())URL.revokeObjectURL(url)
- }
-}).catch(error=>{
- console.error(error)
- const play=document.querySelector('#play')
- document.querySelector('#label').textContent='Reload'
- play.disabled=false
- play.onclick=()=>location.reload()
-})
 import './style.css'
+import rendererURL from 'virtual:renderer-url'
+import {deadline,launch,renderer} from './startup.js'
+
+const label=document.querySelector('#label')
+launch({
+ canvas:document.querySelector('#world'),
+ download,
+ game:signal=>renderer(rendererURL,signal),
+ report:message=>{label.textContent=message},
+ failed(error){
+   console.error(error)
+   const play=document.querySelector('#play')
+   document.querySelector('#story').textContent=error.message?.includes('WebGL')
+     ? 'WebGL 2 is unavailable. Turn on graphics acceleration in your browser settings, then relaunch the browser.'
+     : 'The street couldn’t load. Check your connection and try again.'
+   label.textContent='Reload'
+   play.disabled=false
+   play.onclick=()=>location.reload()
+ }
+})

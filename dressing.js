@@ -54,10 +54,14 @@ export function waterFX(scene){
  const drops=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xc6e1e8,metalness:.45,roughness:.09,transparent:true,opacity:.79}),220)
  drops.frustumCulled=false;drops.count=0;scene.add(drops)
  const particles=[],obj=new T.Object3D()
- return {burst(x,z,large){
- for(let i=0;i<(large?26:15);i++){
+ return {burst(x,z,large,sign=1,width=.045,roll=false){
+ for(let i=0;i<(large?(roll?24:38):15);i++){
  const a=Math.random()*Math.PI*2,k=large?1.9:1,v=(.05+Math.random()*.22)*k
- particles.push({x,z,y:.002,vx:v*Math.cos(a),vz:v*Math.sin(a),vy:(.2+Math.random()*.55)*k,r:(.0005+.0013*Math.random())*k})
+ const side=i%2?1:-1
+ const px=large?x+(Math.random()-.5)*(roll?.092:.044):x
+ const pz=large?z+side*width*(.88+.21*Math.random()):z
+ if(large&&!wet(px,pz))continue
+ particles.push({x:px,z:pz,y:.002,vx:v*Math.cos(a)+(large?.09*sign:0),vz:large?side*v:v*Math.sin(a),vy:(.2+Math.random()*.55)*k,r:(.0005+.0013*Math.random())*k})
  }
  },tick(dt){
  drops.count=0

@@ -1,3 +1,4 @@
+import {resolve} from 'node:path'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {defineConfig} from 'vite'
@@ -32,7 +33,16 @@ export default defineConfig(({command}) => {
  return {
    publicDir:build?false:'public',
    define:{__FILES__:JSON.stringify(manifest)},
-   plugins:[{name:'crossing-assets',apply:'build',buildStart(){
+   plugins:[{
+     name:'renderer-url',
+     resolveId(id){if(id==='virtual:renderer-url')return '\0renderer-url'},
+     load(id){
+       if(id!=='\0renderer-url')return
+       if(!build)return 'export default new URL("./main.js", document.baseURI).href'
+       const ref=this.emitFile({type:'chunk',preserveSignature:'strict',id:resolve('main.js'),name:'main'})
+       return 'export default import.meta.ROLLUP_FILE_URL_'+ref
+     }
+   },{name:'crossing-assets',apply:'build',buildStart(){
      for(const piece of pieces)this.emitFile(piece)
      this.emitFile({type:'asset',fileName:'manifest.json',source:JSON.stringify(manifest)})
    }}]

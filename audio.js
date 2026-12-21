@@ -1,10 +1,41 @@
-const conversations=['crosswalk','kitchen','gary','bus','record','cheer']
-const reactions=['tread','shoe']
-const names=['city','run','step','smash','splash','dash','chatter',...conversations,...reactions,'made']
+export function voiceDeck(key,lines){
+ const id='crossing-voices-'+key
+ let queue=[],last
+ try{
+   const saved=JSON.parse(localStorage.getItem(id))
+   if(saved&&Array.isArray(saved.queue)&&saved.queue.every(n=>lines.includes(n))){
+     queue=saved.queue
+     last=saved.last
+   }
+ }catch{}
+ function peek(){
+   if(!queue.length){
+     queue=lines.slice()
+     for(let i=queue.length-1;i>0;i--){
+       const j=Math.floor(Math.random()*(i+1))
+       ;[queue[i],queue[j]]=[queue[j],queue[i]]
+     }
+     if(queue.length>1&&queue[0]===last)queue.push(queue.shift())
+   }
+   return queue[0]
+ }
+ function advance(){
+   last=queue.shift()
+   try{localStorage.setItem(id,JSON.stringify({queue,last}))}catch{}
+ }
+ return {peek,advance}
+}
+const names=['city','run','step','smash','splash','dash','chatter']
+export const dialogue={
+ street:['crosswalk','kitchen','gary','bus','record','cheer','rent','lift','latte','maps','parcel','umbrella','six','date','ticket','tuesday','crumb','rentals'],
+ impact:['tread','shoe','sole','oops','receipt','minute','left','squeak'],
+ win:['made','photo','clap','owe','legend']
+}
 
 export function soundtrack(){
  const buffers={},loading=new Set(),loops={}
- let context,master,active=false,state,voice,next=0,index=0,lastReaction=-Infinity
+ const decks=Object.fromEntries(Object.entries(dialogue).map(([key,list])=>[key,voiceDeck(key,list)]))
+ let context,master,active=false,state,voice,next=0,quietUntil=0,deadline=Infinity,lastReaction=-Infinity
  function start(name,volume,rate=1,loop=false){
    if(!active||!buffers[name])return
    const source=context.createBufferSource(),gain=context.createGain()
@@ -48,6 +79,7 @@ export function soundtrack(){
    state=undefined
    next=Infinity
    names.forEach(load)
+   for(const deck of Object.values(decks))load(deck.peek())
  }
  function update(moving,mode){
    if(!active)return
@@ -56,25 +88,31 @@ export function soundtrack(){
      const impact=mode==='impact',won=mode==='won'
      // Keep the shoe joke playing through the transition to the retry screen.
      if(mode!=='dead')fadeVoice()
-     if(playing)next=now+.75
-     if((impact||won)&&now-lastReaction>9){
+     if(playing){next=Math.max(quietUntil,now+1.5);deadline=Infinity}
+     if((impact||won)&&now-lastReaction>16){
        next=now+(impact?.68:.2)
+       deadline=next+1.5
        lastReaction=now
      }else if(!playing&&mode!=='dead')next=Infinity
      state=mode
    }
    for(const [name,gain] of [['city',playing?.39:.09],['chatter',playing?.135:.035],['run',moving?.22:0]]){
      loops[name]??=start(name,0,1,true)
-     loops[name]?.gain.setTargetAtTime(gain,now,name==='run'?.035:.12)
+     const loop=loops[name]
+     if(loop&&loop.level!==gain){
+       loop.level=gain
+       loop.gain.setTargetAtTime(gain,now,name==='run'?.035:.12)
+     }
    }
    if(now<next||!playing&&!['won','impact','dead'].includes(mode))return
-   const name=playing?conversations[index%conversations.length]:
-     mode==='won'?'made':reactions[Math.floor(Math.random()*reactions.length)]
-   voice=start(name,.39)
-   if(playing){
-     if(voice||!loading.has(name))index++
-     next=now+(voice?buffers[name].duration+3.2+Math.random()*2:.35)
-   }else next=(voice||!loading.has(name))?Infinity:now+.35
+   const deck=playing?decks.street:mode==='won'?decks.win:decks.impact
+   const name=deck.peek()
+   if(now<=deadline&&loading.has(name)){next=now+.25;return}
+   if(now<=deadline)voice=start(name,.39)
+   deck.advance()
+   load(deck.peek())
+   if(voice)quietUntil=now+buffers[name].duration+9+Math.random()*7
+   next=playing?(voice?quietUntil:now+2):Infinity
  }
  return {toggle,play,update}
 }

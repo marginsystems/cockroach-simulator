@@ -28,7 +28,13 @@ for(let sex of ['man','woman','runner']){
  let box=new T.Box3()
  for(let k of g)box.expandByPoint(shoes.getVertexPosition(k,new T.Vector3()).applyMatrix4(shoes.matrixWorld))
  const c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3())
- return [c.x,box.min.y,c.z,s.x,s.z].map(n=>+n.toFixed(4))
+ // Only the portion of the sole within 2 mm of its lowest point carries weight.
+ const patch=new T.Box3(),point=new T.Vector3()
+ for(const k of g){
+   shoes.getVertexPosition(k,point).applyMatrix4(shoes.matrixWorld)
+   if(point.y<=box.min.y+.002)patch.expandByPoint(point)
+ }
+ return [c.x,box.min.y,c.z,s.x,s.z,patch.min.z,patch.max.z,patch.min.x,patch.max.x].map(n=>+n.toFixed(4))
  })
 
  return feet

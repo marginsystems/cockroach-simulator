@@ -1,22 +1,46 @@
 import * as T from 'three'
 export const pools=[[.015,-.348,.33,.172],[-.7,-1.21,.63,.38],[.48,-1.84,.48,.29],[.01,-2.58,.56,.22],[-.85,-3.5,.61,.53],[.59,-4.03,.86,.26],[-.17,-5.07,.51,.39],[.68,-5.95,.7,.49],[-.36,-6.42,.42,.21]]
-export const wet=(x,z)=>pools.some(([a,b,w,h])=>((x-a)/w)**2+((z-b)/h)**2<.98)
+export const wet=(x,z)=>{
+ const edge=.042*Math.sin(x*61+Math.sin(z*48))+.064*Math.cos(z*39+Math.sin(x*50))
+ return pools.some(([a,b,w,h])=>Math.hypot((x-a)/w,(z-b)/h)+edge<.99)
+}
 export function street(scene,images,reflection){
  const [map,norm,arm,light]=images
  map.colorSpace=T.SRGBColorSpace
  for(let a of [map,norm,arm]){a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=16;a.repeat.set(61,61)}
  const base=new T.MeshStandardMaterial({map,normalMap:norm,normalScale:new T.Vector2(1.19,1.19),roughnessMap:arm,roughness:.74})
  const rings=Array.from({length:20},()=>new T.Vector4(0,0,-50,0))
+ // Reflect only rows that can be read by ground pixels. Bound the largest
+ // simultaneous signed slope per basin, including both harmonics.
+ const strength=new Float64Array(pools.length)
+ function clipMirror(camera){
+   const e=camera.matrixWorld.elements,p=camera.projectionMatrix.elements
+   const horizon=e[5]>0?(e[9]+Math.abs(e[1])/p[0])*p[5]/e[5]:1
+   strength.fill(0)
+   for(let i=0;i<active.value;i++){
+     const wave=packed[i]
+     for(const [j,[x,z,w,h]] of pools.entries()){
+       if(Math.hypot((wave.x-x)/w,(wave.y-z)/h)<1.15)
+         strength[j]+=.145*Math.exp(-1.9*(clock.value-wave.z))
+     }
+   }
+   const margin=.31*(.003+Math.max(...strength))
+   const y=T.MathUtils.clamp(Math.floor((.5-.5*horizon-margin)*reflection.height)-4,0,reflection.height)
+   reflection.scissorTest=true
+   reflection.scissor.set(0,y,reflection.width,reflection.height-y)
+ }
+ const active={value:0},packed=rings.map(v=>v.clone())
  let slot=0
  const clock={value:0},res={value:new T.Vector2()}
  base.onBeforeCompile=s=>{
- Object.assign(s.uniforms,{atlas:{value:light},mirrorMap:{value:reflection.texture},pools:{value:pools.map(p=>new T.Vector4(...p))},rings:{value:rings},elapsed:clock,res})
+ Object.assign(s.uniforms,{atlas:{value:light},mirrorMap:{value:reflection.texture},pools:{value:pools.map(p=>new T.Vector4(...p))},rings:{value:packed},activeWaves:active,elapsed:clock,res})
  s.vertexShader='varying vec3 streetPos;\n'+s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nstreetPos=(modelMatrix*vec4(transformed,1.)).xyz;')
  s.fragmentShader=`
  varying vec3 streetPos;
  uniform sampler2D atlas,mirrorMap;
  uniform vec4 pools[9],rings[20];
  uniform float elapsed;
+ uniform int activeWaves;
  uniform vec2 res;
  `+s.fragmentShader.replace('#include <map_fragment>',`
  #include <map_fragment>
@@ -48,9 +72,9 @@ export function street(scene,images,reflection){
  if(wet>.001){
    vec2 flow=vec2(sin(pt.y*76.+pt.x*26.),cos(pt.x*58.-pt.y*31.));
    slope=.003*flow;
-   for(int j=0;j<20;j++){
+   for(int j=0;j<activeWaves;j++){
      vec4 wave=rings[j];float age=elapsed-wave.z;
-     if(age>=0.&&age<1.2&&length((wave.xy-basin.xy)/basin.zw)<1.14){
+     if(length((wave.xy-basin.xy)/basin.zw)<1.14){
        vec2 delta=pt-wave.xy;
        float r=length(delta);
        float radius=age*wave.w;
@@ -82,9 +106,12 @@ export function street(scene,images,reflection){
  }
  #include <opaque_fragment>`)
  }
- const plane=new T.Mesh(new T.PlaneGeometry(60,60),base);plane.rotation.x=-Math.PI/2;plane.receiveShadow=true;scene.add(plane)
- return {plane,update(t,w,h){clock.value=t;res.value.set(w,h)},splash(x,z,t,big,angle){
-   const width=big?.048:.013
+ const plane=new T.Mesh(new T.PlaneGeometry(60,60),base);plane.rotation.x=-Math.PI/2;plane.renderOrder=5;plane.receiveShadow=true;scene.add(plane)
+ return {plane,clipMirror,update(t,w,h){clock.value=t;res.value.set(w,h)
+   active.value=0
+   for(const ring of rings)if(t-ring.z<1.2)packed[active.value++].copy(ring)
+ },splash(x,z,t,big,angle,sole=.048){
+   const width=big?sole:.013
    for(const side of [-1,1]){
      rings[slot++%rings.length].set(x+side*width*Math.cos(angle),z-side*width*Math.sin(angle),t,big?.43:.236)
    }

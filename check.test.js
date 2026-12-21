@@ -108,3 +108,64 @@ test('individual rhythms preserve order and clearance around the street loop',()
    }
  }
 })
+
+import {launch,renderer,deadline} from './startup.js'
+
+test('a failed import cannot leave its Reload button labelled Loading 96%',async()=>{
+ let progress,signal,button
+ await launch({
+   download(_urls,s,report){signal=s;progress=report;return new Promise(()=>{})},
+   game:async()=>{throw Error('module unavailable')},
+   report:message=>{button=message},
+   failed:()=>{button='Reload'}
+ })
+ progress('Loading 96%')
+ assert.equal(signal.aborted,true)
+ assert.equal(button,'Reload')
+})
+
+for(const failure of ['error','stall']){
+ test('retry renderer once on '+failure+' without downloading the street twice',async()=>{
+   const requests=[]
+   let downloads=0,starts=0,release
+   const attempt=async url=>{
+     requests.push(url)
+     if(requests.length===1){
+       if(failure==='error')throw Error('offline')
+       await new Promise(resolve=>{release=resolve})
+     }
+     return {load(){starts++}}
+   }
+   await launch({
+     download(){downloads++},
+     game:s=>renderer('https://example.org/build/main.js',s,attempt,15),
+     report(){},failed:assert.fail
+   })
+   release?.()
+   await new Promise(resolve=>setImmediate(resolve))
+   assert.equal(downloads,1)
+   assert.equal(starts,1)
+   assert.deepEqual(requests,['https://example.org/build/main.js','https://example.org/build/main.js?retry=1'])
+ })
+}
+
+test('a silent operation cannot block startup indefinitely',async()=>{
+ await assert.rejects(deadline(new Promise(()=>{}),10,'decode'),/decode timed out/)
+})
+
+test('the production renderer retains its load export',async()=>{
+ const module=readdirSync('dist/assets').find(name=>/^main-.*\.js$/.test(name))
+ assert.ok(module)
+ assert.match(readFileSync('dist/assets/'+module,'utf8'),/export\{[^}]*\bload\b/)
+})
+
+test('disabled WebGL gives an actionable error before downloading the street',async()=>{
+ let downloads=0,error
+ await launch({
+   canvas:{getContext(){return null}},
+   download(){downloads++},game(){downloads++},
+   report:assert.fail,failed:e=>{error=e}
+ })
+ assert.match(error.message,/WebGL 2/)
+ assert.equal(downloads,0)
+})

@@ -1,3 +1,4 @@
+import {pressure} from './impact.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {prepare,groundedWalk} from './walk.js'
@@ -50,7 +51,13 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
  if(!o.isMesh)return
  if(o.name.startsWith('Hair_'))o.visible=o.name==='Hair_'+(female?['short03','braid01','ponytail01']:['short02','short04','short01'])[(i+lane)%3]
  if(!o.visible)return
- if(o.isSkinnedMesh){skeleton??=o.skeleton;o.skeleton=skeleton;o.boundingSphere=new T.Sphere(new T.Vector3(0,.93,0),1.2)}
+ if(o.isSkinnedMesh){
+   skeleton??=o.skeleton;o.skeleton=skeleton
+   // Cull parts separately with room for both gaits and the head turn.
+   const [y,r]=/Head|Eyes|Eyebrows|Hair_/.test(o.name)?[1.57,.67]:
+     o.name==='Footwear'?[.2,.8]:o.name==='Trousers'?[.6,.96]:[1,1.26]
+   o.boundingSphere=new T.Sphere(new T.Vector3(0,y,0),r)
+ }
  o.material=o.material.clone()
  if(o.name==='Shirt')o.material.color.setHex(shirts[(i+lane)%7])
  if(o.name==='Trousers')o.material.color.setHex(denim[(i+lane)%6])
@@ -90,6 +97,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
            scene.add(model);copies.push(instance(model,walk,route.runner))
          }
          const {model,mixer,hold,head}=copies[used++]
+         if(!model.parent)scene.add(model)
          model.visible=true;model.position.set(worldX,-floor*size,z)
          const copy=copies[used-1]
          if(copy.pose)head.quaternion.copy(copy.pose)
@@ -100,7 +108,10 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
          else head.rotateY(glance)
        }
      }
-     for(let i=used;i<copies.length;i++)copies[i].model.visible=false
+     for(let i=used;i<copies.length;i++){
+       copies[i].model.visible=false
+       copies[i].model.removeFromParent()
+     }
    }
  }
  function advance(t,p,playing,pace){
@@ -121,16 +132,29 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
  const floor=a.floor=runner?0:Math.min(blend(0,1),blend(1,1))
  if(near>3.2){for(const f of feet){f.contact.visible=f.warning.visible=f.wasDown=false}continue}
  for(let k=0;k<2;k++){
- const dx=blend(k,0),y=blend(k,1),dz=blend(k,2),w=blend(k,3),l=blend(k,4),f=feet[k]
- const px=x+sign*dz*size,pz=z-sign*dx*size,h=(y-floor)*size
+ const h=Math.max(0,(blend(k,1)-floor)*size),f=feet[k]
+ const px=x+sign*(blend(k,5)+blend(k,6))*.5*size
+ const pz=z-sign*(blend(k,7)+blend(k,8))*.5*size
+ const length=Math.max(.023,(blend(k,6)-blend(k,5))*.5*size)
+ const width=Math.max(.028,(blend(k,8)-blend(k,7))*.5*size)
  const dist=Math.hypot(px-p.x,pz-p.z)
  f.contact.visible=near<2.7;f.contact.position.set(px,.0007,pz)
- f.contact.material.opacity=.76*Math.exp(-h*27)*(1-T.MathUtils.smoothstep(near,2,2.7))
- const down=h<.014
- if(down&&!f.wasDown&&near<1.4){
- if(playing&&dist>.155&&dist<.22)fx.dodge()
- fx.step(px,pz,dist)
- if(wet(px,pz))fx.splash(px,pz,true)
+ f.contact.scale.set(length*2.6+.066,1,width*2.6+.056)
+ f.contact.material.opacity=.94*Math.exp(-h*27)*(1-T.MathUtils.smoothstep(near,2,2.7))
+ const down=h<=.002
+ if(down&&!f.wasDown){
+   f.rolled=false
+   if(near<1.4){
+     if(playing&&dist>.155&&dist<.22)fx.dodge()
+     fx.step(px,pz,dist)
+   }
+ }
+ // Heel strike, followed by the pressure wave as the forefoot plants.
+ const roll=down&&f.wasDown&&!f.rolled&&length>.082
+ if(down&&(!f.wasDown||roll)&&near<2.7){
+   const sx=px+(roll?sign*length*.74:0)
+   if(wet(sx,pz)||wet(sx,pz-width)||wet(sx,pz+width))fx.splash(sx,pz,true,sign,width,roll)
+   if(roll||length>.082)f.rolled=true
  }
  f.wasDown=down
  const remaining=(k*.5-cycle+1)%1
@@ -149,8 +173,10 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
    f.warning.visible=Math.abs(tz-p.z)<.65
    f.warning.position.set(tx,.001,tz);f.warning.material.opacity=.96-hi*1.48
  }
- const lateral=Math.abs(px-p.x),longitudinal=Math.abs(pz-p.z)
- if(playing&&down&&p.y<.013&&lateral<l*size*.46+.008&&longitudinal<w*size*.385+.009&&Math.hypot(Math.max(lateral-.088,0),longitudinal)<.067)crushed={sign,x:px,z:pz}
+ if(playing&&down&&p.y<.013&&dist<.21){
+   const hit={sign,x:px,z:pz,length,width}
+   if(pressure(p.x,p.z,hit)>.17)crushed=hit
+ }
  }
  }
  return crushed

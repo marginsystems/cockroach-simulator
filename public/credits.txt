@@ -23,7 +23,8 @@ https://polyhaven.com/a/can_rusted
 https://polyhaven.com/a/trashbag
 https://polyhaven.com/a/street_lamp_01
 
-Six sound effects created for this game with ElevenLabs Sound Effects.
+Street ambience, crowd chatter and five effects created with ElevenLabs Sound Effects.
+Original pedestrian dialogue performed with ElevenLabs stock voices Jessica, Roger, George, Lily, Sarah and Chris. Mixed in stereo for this game.
 
 Original game code
 MIT License

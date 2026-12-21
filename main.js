@@ -185,7 +185,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  
  function render(){
  const intro=state==='intro',moving=state==='play'&&velocity.length()>.04
- sound.update(moving&&!p.y,state!=='play')
+ sound.update(moving&&!p.y,state)
  const flat=T.MathUtils.smoothstep(impact,0,.114)
  const reveal=T.MathUtils.smoothstep(impact,.42,1.36)
  const twitch=flat*Math.sin(impact*47)*Math.exp(-impact*2.8)
@@ -231,7 +231,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  const count=Math.max(1,Math.ceil(dt/.016))
  for(let i=0;i<count&&(state==='play'||state==='intro'||state==='impact'||state==='dead');i++)step(dt/count)
  render()
- }else{sound.update(false,true)}
+ }else{sound.update(false,state)}
  requestAnimationFrame(loop)
  }
  addEventListener('resize',render)

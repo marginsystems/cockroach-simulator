@@ -64,3 +64,5 @@ Run `node measure.mjs` from the repository root after changing either rig, the w
 3. Keep the generated crossing scene active and run [probes.py](../blender/probes.py) in Blender. This updates `public/crossing.bin`.
 4. In a Python environment with NumPy and OpenCV installed, run `python3 blender/encode.py` from the repository root. This converts the float atlas to `public/light.jpg`.
 5. Rebuild and test. Inspect the lit and shaded sections of the crossing and their reflections while moving. Start the playtest muted. Confirm that thin antennae and bright reflected edges remain stable at the intended display resolution.
+
+When sound is enabled, a second loop adds indistinct crowd chatter. Six stereo conversations pass from side to side with a randomized gap between exchanges. Getting stepped on or reaching the apple fades the current pair and cues a reaction. A nine-second cooldown prevents repeated jokes on quick retries. Audio files load independently after the first sound toggle.

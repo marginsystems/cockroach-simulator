@@ -2,12 +2,26 @@ import {pressure} from './impact.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {prepare,groundedWalk} from './walk.js'
-import {fit,tuck} from './shoes.js'
+import {fit,tuck,isPump} from './shoes.js'
 import soles from './soles.json'
 import {wet} from './road.js'
 
 import {itinerary,travel,pathZ,strides,wrap,streetLength} from './traffic.js'
-import {suit,grip} from './commuter.js'
+import {suit,grip,walkingStick,canePose} from './commuter.js'
+
+// Pick by lane and arrival order so a straight run sees different silhouettes.
+// 0 white cupsole, 8 oxford, 9/11 sandals, 10/12 black and wine pumps.
+const wardrobe=[
+ [1,3,10,8,9,0],
+ [6,4,2,0,11,12],
+ [7,1,10,5,9,8],
+ [2,12,3,11,8,8],
+ [4,6,10,9,0,1],
+ [11,8,3,12,2,4],
+ [9,0,7,1,10,6],
+ [5,12,4,9,8,0],
+ [10,3,11,2,12,0]
+]
 
 export function shadows(scene){
  const c=document.createElement('canvas');c.width=c.height=128
@@ -21,7 +35,7 @@ export function shadows(scene){
  }
 }
 
-export function crowd(scene,cast,bytes,shadow,fx,rush){
+export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
 
  const templates=['man','woman'].map(k=>prepare(cast.getObjectByName(k)))
  const walks=templates.map(model=>groundedWalk(model,bytes))
@@ -30,7 +44,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
    const mixer=new T.AnimationMixer(model)
    mixer.clipAction(walk).play()
    const head=model.getObjectByName('DEF-head')
-   return {model,mixer,hold:runner?grip(model):null,head}
+   return {model,mixer,hold:runner||model.getObjectByName("WalkingStick")?grip(model):null,head}
  }
  const shirts=[0xedc875,0xfe6026,0x90c4c6,0x68936a,0x95222d,0xeae6dd,0x648ba9]
  const denim=[0x637993,0x27364b,0x4a4438,0x966a53,0x393944,0x819da5]
@@ -39,13 +53,14 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
  const actors=[]
  const ring=new T.RingGeometry(.88,1,56).rotateX(-Math.PI/2)
  for(let lane=0;lane<9;lane++){
- for(let j=0;j<(lane===3?5:6);j++){
- const runner=lane===3&&j===4
+ for(let j=0;j<6;j++){
+ const runner=lane===3&&j>=4
  const i=lane*6+j,female=!runner&&(j+lane)%2===0,model=clone(templates[+female])
  const size=runner?1.04:(female?.89:.96)+.12*((i*7)%13)/13
  const route=itinerary(lane,j,size,runner)
  const {sign}=route
- const style=runner?8:(j*5+lane*3+Math.floor(lane/2))%8
+ const style=wardrobe[lane][j],elder=!runner&&style===8
+ const skin=complexions[(i*5+lane)%6]
  let skeleton
  model.traverse(o=>{
  if(!o.isMesh)return
@@ -61,22 +76,25 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
  o.material=o.material.clone()
  if(o.name==='Shirt')o.material.color.setHex(shirts[(i+lane)%7])
  if(o.name==='Trousers')o.material.color.setHex(denim[(i+lane)%6])
- if(o.name==='Footwear')fit(o,female,style)
+ if(o.name==='Footwear')fit(o,female,style,skin,scans)
  if(o.name==='Trousers')tuck(o,female,style)
- if(o.name==='Head'||o.name==='Hands')o.material.color.setHex(complexions[(i*5+lane)%6])
- if(o.name.startsWith('Hair_'))o.material.color.setHex(hair[(i*7+lane)%5])
+ if(o.name==='Head'||o.name==='Hands')o.material.color.setHex(skin)
+ if(o.name.startsWith('Hair_'))o.material.color.setHex(elder?0xb6afa5:hair[(i*7+lane)%5])
  o.castShadow=true;o.receiveShadow=true
  })
  model.scale.setScalar(size);model.rotation.y=sign*Math.PI/2
- if(runner)suit(model)
+ if(runner)suit(model,j===5)
+ if(elder)walkingStick(model)
  const walk=runner?run:walks[+female]
  const feet=[0,1].map(()=>{
  const warning=new T.Mesh(ring,new T.MeshBasicMaterial({color:0xff6725,transparent:true,depthWrite:false}))
  warning.scale.set(.146,1,.065);scene.add(warning)
- return {contact:shadow(.39,.19),warning,wasDown:false}
+ const pads=[{contact:shadow(.39,.19),start:isPump(style)?9:0}]
+ if(isPump(style))pads.push({contact:shadow(.05,.05),start:14})
+ return {pads,warning}
  })
  scene.add(model)
- actors.push({copies:[instance(model,walk,runner)],walk,feet,route,size,poses:runner?soles.runner[0]:soles[female?'woman':'man'][style]})
+ actors.push({copies:[instance(model,walk,runner)],walk,feet,route,size,elder,stickShadow:elder?shadow(.058,.058):null,offset:0,poses:runner?soles.runner[0]:soles[female?'woman':'man'][style]})
  }}
  // Only recycle a walker after the whole body has cleared the lens.
  // Reflection has the same footprint reflected across the pavement.
@@ -84,7 +102,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
  function present(camera){
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   for(const {copies,x,z,cycle,floor,size,walk,route,glance} of actors){
+   for(const {copies,x,z,cycle,floor,size,walk,route,glance,offset:stickOffset} of actors){
      let used=0
      if(z<camera.position.z+1.2||Math.abs(camera.rotation.y)>.12){
        for(let offset=-4;offset<=4;offset++){
@@ -104,8 +122,8 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
          mixer.setTime(cycle)
          copy.pose??=new T.Quaternion()
          copy.pose.copy(head.quaternion)
-         if(hold)hold(cycle)
-         else head.rotateY(glance)
+         if(hold)hold(cycle,floor,stickOffset)
+         if(!route.runner)head.rotateY(glance)
        }
      }
      for(let i=used;i<copies.length;i++){
@@ -130,33 +148,65 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
  a.x=x;a.cycle=cycle
  const blend=(k,n)=>T.MathUtils.lerp(samples[k][n],next[k][n],alpha)
  const floor=a.floor=runner?0:Math.min(blend(0,1),blend(1,1))
- if(near>3.2){for(const f of feet){f.contact.visible=f.warning.visible=f.wasDown=false}continue}
+ if(a.elder){
+   const {reach,lift}=canePose(cycle)
+   // Compensate for the walker's sideways sway during the plant.
+   a.offset=sign*(z-pathZ(route,distance+reach*size,time))/size
+   const tx=x+sign*reach*size,tz=z+sign*(.37-a.offset)*size
+   a.stickShadow.visible=near<2.7
+   a.stickShadow.position.set(tx,.0007,tz)
+   a.stickShadow.material.opacity=.81*Math.exp(-lift*49)*(1-T.MathUtils.smoothstep(near,2,2.7))
+   if(lift<.002&&a.lift>=.002&&near<1.5&&wet(tx,tz))fx.splash(tx,tz,true,sign,.017,true)
+   a.lift=lift
+ }
+ if(near>3.2){
+   for(const foot of feet){
+     foot.warning.visible=false
+     foot.splashed=false
+     for(const pad of foot.pads)pad.contact.visible=pad.wasDown=false
+   }
+   continue
+ }
  for(let k=0;k<2;k++){
- const h=Math.max(0,(blend(k,1)-floor)*size),f=feet[k]
- const px=x+sign*(blend(k,5)+blend(k,6))*.5*size
- const pz=z-sign*(blend(k,7)+blend(k,8))*.5*size
- const length=Math.max(.023,(blend(k,6)-blend(k,5))*.5*size)
- const width=Math.max(.028,(blend(k,8)-blend(k,7))*.5*size)
- const dist=Math.hypot(px-p.x,pz-p.z)
- f.contact.visible=near<2.7;f.contact.position.set(px,.0007,pz)
- f.contact.scale.set(length*2.6+.066,1,width*2.6+.056)
- f.contact.material.opacity=.94*Math.exp(-h*27)*(1-T.MathUtils.smoothstep(near,2,2.7))
- const down=h<=.002
- if(down&&!f.wasDown){
-   f.rolled=false
-   if(near<1.4){
-     if(playing&&dist>.155&&dist<.22)fx.dodge()
-     fx.step(px,pz,dist)
+ const f=feet[k]
+ if(!f.pads.some(pad=>pad.wasDown))f.splashed=false
+ for(const pad of f.pads){
+   const {start}=pad,tip=start===14
+   const h=Math.max(0,(blend(k,start||1)-floor)*size)
+   const n=start?start+1:5
+   const px=x+sign*(blend(k,n)+blend(k,n+1))*.5*size
+   const pz=z-sign*(blend(k,n+2)+blend(k,n+3))*.5*size
+   const length=Math.max(tip?.009:.023,(blend(k,n+1)-blend(k,n))*.5*size)
+   const width=Math.max(tip?.009:.028,(blend(k,n+3)-blend(k,n+2))*.5*size)
+   const dist=Math.hypot(px-p.x,pz-p.z)
+   pad.contact.visible=near<2.7;pad.contact.position.set(px,.0007,pz)
+   pad.contact.scale.set(length*2.6+(tip?.012:.066),1,width*2.6+(tip?.012:.056))
+   pad.contact.material.opacity=.94*Math.exp(-h*27)*(1-T.MathUtils.smoothstep(near,2,2.7))
+   const down=h<=.002
+   if(down&&!pad.wasDown){
+     pad.rolled=false
+     if(near<1.4&&start!==9){
+       if(playing&&dist>.155&&dist<.22)fx.dodge()
+       fx.step(px,pz,dist)
+     }
+   }
+   // Heel strike, followed by the pressure wave as the forefoot plants.
+   const roll=down&&pad.wasDown&&!pad.rolled&&length>.082
+   if(down&&(!pad.wasDown||roll)&&near<2.7){
+     const sx=px+(roll?sign*length*.74:0)
+     if(wet(sx,pz)||wet(sx,pz-width)||wet(sx,pz+width)){
+       // Both pump contacts displace water. Only the first wet pad makes a sound.
+       fx.splash(sx,pz,true,sign,width,roll||!!f.splashed)
+       f.splashed=true
+     }
+     if(roll||length>.082)pad.rolled=true
+   }
+   pad.wasDown=down
+   if(playing&&down&&p.y<.013&&dist<.21){
+     const hit={sign,x:px,z:pz,length,width}
+     if(pressure(p.x,p.z,hit)>.17)crushed=hit
    }
  }
- // Heel strike, followed by the pressure wave as the forefoot plants.
- const roll=down&&f.wasDown&&!f.rolled&&length>.082
- if(down&&(!f.wasDown||roll)&&near<2.7){
-   const sx=px+(roll?sign*length*.74:0)
-   if(wet(sx,pz)||wet(sx,pz-width)||wet(sx,pz+width))fx.splash(sx,pz,true,sign,width,roll)
-   if(roll||length>.082)f.rolled=true
- }
- f.wasDown=down
  const remaining=(k*.5-cycle+1)%1
  const target=distance+remaining*route.stride,impact=poses[k*50][k]
  const tx=x+sign*(impact[2]*size+remaining*route.stride)
@@ -172,10 +222,6 @@ export function crowd(scene,cast,bytes,shadow,fx,rush){
    const tz=pathZ(route,target,time+hi*pace)-sign*impact[0]*size
    f.warning.visible=Math.abs(tz-p.z)<.65
    f.warning.position.set(tx,.001,tz);f.warning.material.opacity=.96-hi*1.48
- }
- if(playing&&down&&p.y<.013&&dist<.21){
-   const hit={sign,x:px,z:pz,length,width}
-   if(pressure(p.x,p.z,hit)>.17)crushed=hit
  }
  }
  }

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 
 const V=T.Vector3,Q=T.Quaternion
-const cloth=0x273548
+
 function material(color,roughness=.8,metalness=0){
  return new T.MeshStandardMaterial({color,roughness,metalness})
 }
@@ -15,7 +15,8 @@ function part(parent,geometry,mat,x,y,z){
  return item
 }
 
-export function suit(model){
+export function suit(model,second=false){
+ const cloth=second?0x423c3a:0x273548
  const shirt=model.getObjectByName('Shirt')
  const jacket=shirt.material=material(cloth)
  // Cut the lapels, shirt front and tie in the jacket's rest coordinates.
@@ -34,7 +35,7 @@ export function suit(model){
      }
    `)
  }
- model.getObjectByName('Trousers').material=material(0x222d40)
+ model.getObjectByName('Trousers').material=material(second?0x342f30:0x222d40)
  const wool=material(cloth),white=material(0xe5e5e3)
  for(const side of ['R','L']){
    for(const [bone,length,r1,r2] of [['upper_arm',.26,.077,.061],['forearm',.234,.063,.045]]){
@@ -53,7 +54,7 @@ export function suit(model){
  const bag=new T.Group()
  bag.name='Briefcase'
  model.add(bag)
- const hide=material(0x753a20,.44),edge=material(0x301a13,.45),brass=material(0xe3ab58,.27,.78)
+ const hide=material(second?0x211f1c:0x904325,.44),edge=material(0x301a13,.45),brass=material(0xe3ab58,.27,.78)
  const box=(w,h,d,r,m,x,y,z)=>part(bag,new RoundedBoxGeometry(w,h,d,2,r),m,x,y,z)
  box(.118,.305,.436,.019,hide,0,-.225,0)
  box(.122,.013,.435,.005,edge,0,-.134,0)
@@ -72,7 +73,9 @@ export function suit(model){
 export function grip(model){
  const bone=n=>model.getObjectByName('DEF-'+n+'R')
  const upper=bone('upper_arm'),lower=bone('forearm'),hand=bone('hand')
- const bag=model.getObjectByName('Briefcase')
+ const stick=model.getObjectByName('WalkingStick')
+ const bag=model.getObjectByName('Briefcase')||stick
+ const tip=new V(),down=new V(0,-1,0)
  const inverse=new Q(),parent=new Q(),dir=new V(),axis=new V(0,1,0),base=new Q()
  const local=new T.Matrix4()
  function aim(b,x,z){
@@ -81,16 +84,50 @@ export function grip(model){
    base.setFromUnitVectors(axis,dir)
    b.quaternion.copy(parent.invert()).multiply(inverse).multiply(base)
  }
- return cycle=>{
+ return (cycle,floor,offset)=>{
    const swing=Math.sin((cycle+.085)*Math.PI*2)
    model.getWorldQuaternion(inverse)
-   aim(upper,-.29,.24*swing-.075)
-   aim(lower,-.16,.29*swing+.2)
+   const pose=stick&&canePose(cycle)
+   aim(upper,-.29,stick?-.18+pose.reach*.38:.24*swing-.075)
+   aim(lower,-.16,stick?.64+pose.reach:.29*swing+.2)
    hand.quaternion.identity()
    local.copy(model.matrixWorld).invert()
    hand.updateWorldMatrix(true,false)
    bag.position.set(0,.125,0).applyMatrix4(hand.matrixWorld).applyMatrix4(local)
+   if(stick){
+     tip.set(-.37+offset,floor+pose.lift,pose.reach).sub(stick.position)
+     stick.scale.y=tip.length()
+     stick.quaternion.setFromUnitVectors(down,tip.normalize())
+     return
+   }
    bag.rotation.x=-.15*swing
    bag.rotation.z=-.05
+ }
+}
+
+// A right-hand walking stick advances with the opposite (left) foot.
+// The planted ferrule stays at a fixed street position until toe-off.
+export function canePose(cycle){
+ const phase=(cycle+.5)%1
+ const swing=T.MathUtils.smoothstep(phase,.54,1)
+ return {reach:.39+1.276478*(swing-phase),lift:.079*Math.sin(Math.PI*swing)}
+}
+
+export function walkingStick(model){
+ const stick=new T.Group()
+ stick.name='WalkingStick'
+ model.add(stick)
+ const walnut=material(0x5f2f17,.36),brass=material(0xad793b,.3,.72),rubber=material(0x221e1d)
+ part(stick,new T.CylinderGeometry(.014,.01,1,14),walnut,0,-.5,0)
+ part(stick,new T.CylinderGeometry(.015,.015,.032,16),brass,0,-.046,0)
+ part(stick,new T.CylinderGeometry(.012,.013,.018,16),brass,0,-.949,0)
+ part(stick,new T.CylinderGeometry(.015,.019,.042,16),rubber,0,-.979,0)
+ const handle=new T.CatmullRomCurve3([new V(0,-.028,0),new V(0,.004,.034),
+   new V(0,.01,.067),new V(0,.024,.012),new V(0,.022,-.075),new V(0,-.007,-.094)])
+ part(stick,new T.TubeGeometry(handle,24,.017,10,false),walnut,0,0,0)
+ for(const finger of ['index','middle','ring','pinky']){
+   for(const joint of ['01','02','03']){
+     model.getObjectByName('DEF-f_'+finger+joint+'R').rotateX(joint==='01'?.62:1.02)
+   }
  }
 }

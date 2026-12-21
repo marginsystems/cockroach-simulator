@@ -1,3 +1,5 @@
+import {styleCount} from './shoes.js'
+import {canePose} from './commuter.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
@@ -42,7 +44,7 @@ for(const [name,file] of Object.entries(JSON.parse(readFileSync('dist/manifest.j
 test('all shoes plant flat and stay planted without skating through midstance',()=>{
  const soles=JSON.parse(readFileSync('soles.json'))
  for(const rig of ['man','woman']){
-   assert.equal(soles[rig].length,8)
+   assert.equal(soles[rig].length,styleCount)
    for(const samples of soles[rig]){
      for(let k=0;k<2;k++){
        const planted=samples.slice(50*k+12,50*k+36)
@@ -56,7 +58,7 @@ test('all shoes plant flat and stay planted without skating through midstance',(
  }
 })
 
-import {itinerary,pathZ,rushX,travel,strides,wrap} from './traffic.js'
+import {itinerary,pathZ,rushX,travel,strides,wrap,streetLength} from './traffic.js'
 
 test('the running commuter has an airborne phase and planted dress shoes',()=>{
  const samples=JSON.parse(readFileSync('soles.json')).runner[0]
@@ -81,12 +83,13 @@ test('a pedestrian waits on two feet for the commuter, then resumes',()=>{
  assert.ok(Math.abs(walker.sign*distance-rushX(2.45))<.01)
  assert.ok(travel(walker,3.75)>distance+.25)
  const other=itinerary(3,1,.96)
- const gap=t=>Math.abs(wrap(other.sign*travel(other,t)-rushX(t)))
+ const runners=[4,5].map(j=>itinerary(3,j,1.04,true))
+ const gap=t=>Math.min(...runners.map(r=>Math.abs(wrap(other.sign*travel(other,t)-travel(r,t)))))
  let passing=false,apart=false
  for(let t=0;t<10;t+=.02){
    const z=pathZ(other,travel(other,t),t)
    if(gap(t)<.5){assert.ok(z< -3.14);passing=true}
-   if(gap(t)>4){assert.ok(z> -3);apart=true}
+   if(gap(t)>3.6){assert.ok(z> -3);apart=true}
  }
  assert.ok(passing&&apart)
 })
@@ -168,4 +171,36 @@ test('disabled WebGL gives an actionable error before downloading the street',as
  })
  assert.match(error.message,/WebGL 2/)
  assert.equal(downloads,0)
+})
+
+test('a planted walking stick stays put until it swings',()=>{
+ for(let k=0;k<=50;k++){
+   const {reach,lift}=canePose(.5+k/100)
+   assert.ok(Math.abs(reach+1.276478*k/100-.39)<1e-6)
+   assert.equal(lift,0)
+ }
+ assert.ok(canePose(.27).lift>.07)
+})
+
+test('pump heel and forefoot have separate load bearing surfaces',()=>{
+ const samples=JSON.parse(readFileSync('soles.json'))
+ for(const style of [10,12])for(const side of [0,1]){
+   const foot=samples.woman[style][50*side+20][side]
+   assert.ok(Math.abs(foot[9])<.001&&Math.abs(foot[14])<.001)
+   assert.ok(foot[10]-foot[16]>.085)
+   assert.ok(foot[18]-foot[17]<.02)
+ }
+})
+
+test('all nine imported pairs retain UVs and separate color, normal and roughness inputs',()=>{
+ const bytes=readFileSync('public/footwear.glb')
+ const manifest=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+ for(let i=0;i<9;i++){
+   const node=manifest.nodes.find(n=>n.name==='scan'+i)
+   const p=manifest.meshes[node.mesh].primitives[0]
+   assert.equal(manifest.accessors[p.attributes.TEXCOORD_0].count,manifest.accessors[p.attributes.POSITION].count)
+   const {normalTexture,pbrMetallicRoughness:surface}=manifest.materials[p.material]
+   assert.equal(new Set([normalTexture.index,surface.baseColorTexture.index,surface.metallicRoughnessTexture.index]).size,3)
+   assert.equal(surface.metallicFactor,0)
+ }
 })

@@ -10,6 +10,9 @@ Pedestrian assets adapted from Coastline https://github.com/marginsystems/coastl
 The civilian cast uses MakeHuman MPFB and MakeHuman system assets, Quaternius Universal Base Characters and Universal Animation Library 2 Standard, CC0.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 https://quaternius.com/packs/universalbasecharacters.html
+Foot geometry for open footwear derived from the MakeHuman base mesh in MPFB, CC0.
+https://github.com/makehumancommunity/mpfb2/blob/master/src/mpfb/data/3dobjs/base.obj
+Cropped, resized, mirrored, posed and tinted for this game.
 Walking and running motion adapted from Neutral_FW and Neutral_FR in 100STYLE by Ian Mason, Sebastian Starke and Taku Komura. Retargeted by Coastline. Extracted, normalized and resampled for shoe contact in this game.
 https://www.ianxmason.com/100style/
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
@@ -282,3 +285,36 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Closed footwear scans from Sketchfab via Objaverse
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+Rescaled, aligned, retopologized, mirrored and bound to animated feet.
+Materials remapped for street lighting, color variants and reduced branding.
+No endorsement by the original creators or manufacturers is implied.
+
+0. Air Force by matousekfoto
+https://sketchfab.com/3d-models/air-force-348c77822bff4de3b6df59839b2fd201
+
+1. Vans Shoe by iamai
+https://sketchfab.com/3d-models/vans-shoe-51fa13593b8346028135e15fe72b0831
+
+2. Carhartt Construction Boot by inciprocal
+https://sketchfab.com/3d-models/carhartt-construction-boot-2a8cc88406b54f9cada2792def385c8b
+
+3. Sneaker 8k by SCANIMAT
+https://sketchfab.com/3d-models/sneaker-8k-79332d10cf2f42c384318a135a0b34ca
+
+4. Worn Vagabond women Leather Boot by Lassi Kaukonen
+https://sketchfab.com/3d-models/worn-vagabond-women-leather-boot-a77f8c86090042c1973db829e3fb8b1e
+
+5. Pink Winter Boot by inciprocal
+https://sketchfab.com/3d-models/pink-winter-boot-89783e744f7249ffa9eedcee69c760ee
+
+6. Lasocki Shoe Black 3D Scan by grafi
+https://sketchfab.com/3d-models/lasocki-shoe-black-3d-scan-0825f868a57a455c895e4f9b4613ca59
+
+7. Worn Hugo Boss Sneaker by inciprocal
+https://sketchfab.com/3d-models/worn-hugo-boss-sneaker-9cfc981e3335404993adc4b457854c89
+
+8. Old Oxford Shoe by inciprocal
+https://sketchfab.com/3d-models/old-oxford-shoe-29a5ed053eab46a7af308215600985a2

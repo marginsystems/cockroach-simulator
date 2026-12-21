@@ -2,11 +2,13 @@
 // collisions and future landing markers, including during a full stop.
 export const streetLength=15.42
 export const wrap=x=>x-streetLength*Math.floor(x/streetLength+.5)
-export const rushX=time=>wrap((time-2.25)*2.42)
+const rushDistance=time=>(time-2.25)*2.42
+export const rushX=(time,offset=0)=>wrap(rushDistance(time)+offset)
+const secondRunner=streetLength/2
 const tau=2*Math.PI
 export function itinerary(lane,j,size,runner=false){
  const id=lane*6+j
- if(runner)return {runner:true,lane,size,stride:1.50*size,sign:1,z:-2.55}
+ if(runner)return {runner:true,offset:j===5?secondRunner:0,lane,size,stride:1.50*size,sign:1,z:-2.55}
  const speed=1.276478*(.78+((lane*7)%9)*.048)
  const stride=1.276478*size
  const meeting=lane===3&&j===0
@@ -20,7 +22,7 @@ export function itinerary(lane,j,size,runner=false){
    z:-[.73,1.40,2.0,3.16,3.74,4.36,4.99,5.66,6.24][lane]}
 }
 export function travel(a,time){
- if(a.runner)return (time-2.25)*2.42
+ if(a.runner)return rushDistance(time)+a.offset
  const nominal=a.start+time*a.speed
  const {period,hold,ramp}=a
  const delta=nominal-a.station
@@ -43,7 +45,9 @@ export function pathZ(a,distance,time){
  if(a.lane!==3)return a.z+sway
  // Step out of the oncoming commuter's path, then return to the lane.
  if(a.ramp)return a.z+.2*sway
- const gap=Math.abs(wrap(a.sign*distance-rushX(time)))
+ const x=a.sign*distance
+ const gap=Math.min(Math.abs(wrap(x-rushX(time))),
+   Math.abs(wrap(x-rushX(time,secondRunner))))
  const clear=Math.min(1,Math.max(0,(gap-.9)/2.7))
  return a.z+.22*clear*clear*(3-2*clear)+.2*sway
 }

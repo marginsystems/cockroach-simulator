@@ -1,34 +1,36 @@
+import {exposedFoot} from './open-shoes.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
-// Uppers, trim, laces, midsole and tread. All shapes use millimetres in
-// the neutral foot's frame. Each pair is batched into one skinned draw.
+// Heights guide the trouser cuff above each imported shoe collar.
+const collars=[.106,.141,.182,.115,.19,.231,.086,.106,.095]
 const looks=[
- ['court',0xe5dccb,0xb7b1a3,0xfffaf0,0xe5dfcf,0x908372],
- ['high',0x97261f,0x211e23,0x241c1b,0xfaf2de,0x9b211d],
- ['hiker',0xaa6938,0x6b4020,0xfad975,0x82582e,0x382a23],
- ['track',0x183353,0xeeeada,0xf8f5ec,0xc89156,0x94562d],
- ['boot',0x312724,0x191517,0x241e18,0x4a392b,0x211d19],
- ['high',0xe4dfd4,0x234c84,0xf2eee3,0xf9f5ea,0x203962],
- ['track',0x2a634c,0xe6dfc5,0xeee5ce,0xe3d7ba,0x61412c],
- ['court',0xe5b5ac,0x862b43,0xeedbd6,0xefe6da,0xb29081],
- ['oxford',0x281e1b,0x1b1513,0x342922,0x452d20,0x151212]
+ ['flip',0,0x177e84,0,0xfad598,0x163939],
+ ['pump',0,0x271823,0,0x952531,0x1a1817],
+ ['flip',0,0xf57239,0,0x293452,0x151729],
+ ['pump',0,0x931e36,0,0x29171a,0x1a1714]
 ]
+export const styleCount=collars.length+looks.length
+export const isPump=i=>looks[i-collars.length]?.[0]==='pump'
 const cache=new Map()
 const V=T.Vector3
-function build(shoe,female,index){
- const [style,upper,accent,lace,sole,rubber]=looks[index]
- const heavy=style==='boot'||style==='hiker',high=style==='high'
+function build(shoe,female,index,skin){
+ const [style,,accent,,sole,rubber]=looks[index-collars.length]
  const parts=[],indices=[],weights=[]
  for(const side of [-1,1]){
    const bone=shoe.skeleton.bones.findIndex(b=>b.name==='DEF-foot'+(side<0?'R':'L'))
    const x=side*(female?111:91),z=female?-77:-88
-   function add(geo,color){
+   function add(geo,color,body=false){
      geo.scale(female?.93:1,1,female?.94:1).translate(x,0,z).scale(.001,.001,.001)
      geo.deleteAttribute('uv')
      const colors=[],c=new T.Color(color)
+     const nail=geo.getAttribute('nail'),keratin=new T.Color(0xffdbc7)
+     geo.deleteAttribute('nail')
      for(let i=0;i<geo.attributes.position.count;i++){
-       colors.push(c.r,c.g,c.b)
+       const tone=body?.89+.11*T.MathUtils.smoothstep(geo.attributes.position.getY(i),.008,.052):1
+       const tint=nail?nail.getX(i):0
+       colors.push(T.MathUtils.lerp(c.r,keratin.r,tint)*tone,
+         T.MathUtils.lerp(c.g,keratin.g,tint)*tone,T.MathUtils.lerp(c.b,keratin.b,tint)*tone)
        indices.push(bone,0,0,0)
        weights.push(1,0,0,0)
      }
@@ -57,93 +59,95 @@ function build(shoe,female,index){
      geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
      geo.setIndex(tri);geo.computeVertexNormals();add(geo,c)
    }
-   const shape=[[-71,14],[-67,38],[-54,51],[-30,55],[10,54],[55,51],[95,56],[135,60],[167,57],[192,48],[207,32],[215,8]]
-   const base=heavy?26:style==='oxford'?13:style==='track'?15:21
-   last(shape.map(([d,w])=>[d,w+1,heavy?3:-4+Math.max(0,d-165)*.17,10+Math.max(0,d-165)*.13]),rubber)
-   last(shape.map(([d,w])=>[d,w+2,4+Math.max(0,d-165)*.15,base+Math.max(0,d-165)*.13]),sole)
-   last(shape.map(([d,w])=>[d,w+2,base-4+Math.max(0,d-165)*.13,base-2+Math.max(0,d-165)*.13]),heavy?0xe7b460:rubber)
-   if(heavy){
-     for(let d=-55;d<200;d+=17){
-       if(style==='boot'&&d>16&&d<68)continue
-       const width=d>170?86:d<0?94:104
-       add(new T.BoxGeometry(width,11,12).translate(0,1.5,d),rubber)
-     }
-   }
-   const h=heavy?134:high?118:94
-   last([[-68,19,14,h-14],[-60,45,13,h],[-31,53,12,h+9],[12,54,11,h+6],[48,51,11,96],[84,53,12,75],[120,56,12,59],[162,54,13,52],[193,43,17,46],[210,24,22,39],[213,7,24,34]],upper)
-   // Reinforced heel counter and a double row of stitching.
-   last([[-70,20,21,h-18],[-63,46,19,h-10],[-47,54,18,h-16],[-27,55,18,h-27],[-10,55,18,38]],accent)
-   for(const s of [-1,1]){
-     cord([[s*48,h-10,-62],[s*55,h-17,-46],[s*56,h-29,-26],[s*56,34,-10]],.95,lace)
-   }
-   if(heavy||high){
-     const rise=style==='boot'?216:heavy?165:137
-     last([[-73,22,55,rise-6],[-63,52,51,rise],[-28,65,61,rise+2],[19,67,68,rise],[54,55,73,rise-4],[60,22,86,rise-12]],upper)
-     last([[-76,22,rise-28,rise-3],[-65,55,rise-24,rise+3],[-20,69,rise-22,rise+6],[21,71,rise-23,rise+3],[56,59,rise-22,rise],[63,20,rise-30,rise-8]],accent)
-     add(new T.BoxGeometry(21,38,7).translate(0,rise-1,-74),accent)
-   }
-   for(const s of [-1,1]){
-     const line=shape.slice(1,-1).map(([d,w])=>[s*(w+1),base-7+Math.max(0,d-165)*.13,d])
-     cord(line,.86,heavy?0xf9c574:0x9f927f)
-     if(style==='track'){
-       for(let d=26;d<80;d+=22)cord([[s*53,20,d],[s*52,44,d-13],[s*50,69,d-29]],6,accent)
-     }else if(!heavy){
-       cord([[s*48,65,-46],[s*55,50,-5],[s*52,34,60],[s*55,58,91]],5,accent)
-       cord([[s*49,69,-46],[s*56,57,-5],[s*53,41,60],[s*56,64,91]],.85,lace)
-     }
-   }
-   cord([[-56,base,142],[-55,43,145],[-41,53,147],[0,56,150],[41,53,147],[55,43,145],[56,base,142]],1.6,accent)
-   if(style!=='boot'){
-     for(let i=0;i<6;i++){
-       const d=116-i*12,y=62+i*6.5
-       for(const s of [-1,1]){
-         cord([[s*32,y-4,d],[0,y+4,d-5],[-s*32,y+2,d-11]],2.6,lace)
-         add(new T.SphereGeometry(4,8,5).translate(s*32,y-4,d),heavy?0xbb8a42:accent)
-       }
-     }
-   }
+   exposedFoot({side,skin,add,cord,last,accent,sole,rubber,heel:style==='pump'})
  }
  const geometry=mergeGeometries(parts)
  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
  geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
  return geometry
 }
-export function fit(shoe,female,index){
- const key=index+':'+female
- if(!cache.has(key))cache.set(key,build(shoe,female,index))
- shoe.geometry=cache.get(key)
- shoe.material=new T.MeshStandardMaterial({vertexColors:true,roughness:index===8?.29:looks[index][0]==='boot'?.39:.62})
- shoe.material.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 boot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nboot=position;')
-   s.fragmentShader='varying vec3 boot;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-     #include <color_fragment>
-     vec3 q=fract(floor(boot*1460.)*.1031);
-     q+=dot(q,q.yxz+33.33);
-     float grain=fract((q.x+q.y)*q.z);
-     float fine=1.-smoothstep(.0004,.002,length(fwidth(boot)));
-     float side=abs(boot.x);
-     vec2 panel=vec2(boot.z+boot.y*.24,boot.y);
-     float crease=sin(boot.z*318.+sin(boot.y*161.)+.5*sin(side*126.));
-     float worn=smoothstep(.022,.039,boot.y)*(1.-smoothstep(.048,.10,boot.y));
-     diffuseColor.rgb*=1.+.52*(grain-.5)*fine+.067*crease*worn;
-     float seam=abs(boot.y-.030-.004*sin(boot.z*33.));
-     float stitch=(1.-smoothstep(.00045,.0012,seam))*smoothstep(-.65,-.4,sin(panel.x*1120.));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.63,.51,.34),stitch*.73*fine);
-     vec2 vent=fract(boot.xz*118.)-.5;
-     float holes=(1.-smoothstep(.10,.19,length(vent)))*smoothstep(.04,.05,boot.y)*smoothstep(.028,.04,boot.z);
-     diffuseColor.rgb*=1.-.76*holes*fine;
-     diffuseColor.rgb*=mix(vec3(.52,.43,.36),vec3(1.),smoothstep(.001,.024,boot.y+.005*grain));
-   `)
+// One real-world scan, two feet, one skinned draw. Preserve the source UVs
+// and normals. Mirroring one axis also reverses the winding of every face.
+function pair(source,shoe,female){
+ const sides=[-1,1].map(side=>{
+   const geo=source.geometry.clone()
+   const bone=shoe.skeleton.bones.findIndex(b=>b.name==='DEF-foot'+(side<0?'R':'L'))
+   if(bone<0)throw Error('Missing foot bone')
+   geo.setAttribute('localShoe',geo.attributes.position.clone())
+   geo.scale(side*(female?.93:1),1,female?.94:1)
+   geo.translate(side*(female?111:91),0,female?-77:-88).scale(.001,.001,.001)
+   if(side<0){
+     const t=geo.index.array
+     for(let i=0;i<t.length;i+=3){
+       const a=t[i];t[i]=t[i+1];t[i+1]=a
+     }
+   }
+   const joints=new Uint16Array(geo.attributes.position.count*4)
+   const weights=new Float32Array(joints.length)
+   for(let j=0;j<joints.length;j+=4){joints[j]=bone;weights[j]=1}
+   geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4))
+   geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
+   return geo
+ })
+ return mergeGeometries(sides)
+}
+
+// Material overrides are in the unmirrored scan's millimetre frame.
+// Keep the tread and the wear in the photographed rubber.
+const finishes=[
+ `float luma=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+   float rubber=1.-smoothstep(20.,31.,foot.y);
+   float lace=smoothstep(47.,64.,foot.y)*(1.-smoothstep(18.,34.,abs(foot.x)));
+   float leather=.75+.22*sqrt(luma);
+   diffuseColor.rgb=vec3(mix(mix(leather,.5+.5*luma,lace),.3+.8*luma,rubber));`,
+ `float y=foot.y;
+   if(y>21.&&abs(foot.x)>24.)diffuseColor.rgb=vec3(.22,.026,.022)*(.79+min(.32,diffuseColor.r*6.));
+   if(foot.z< -52.&&y<22.)diffuseColor.rgb=vec3(.64);`,
+ `if(foot.y<21.)diffuseColor.rgb=min(diffuseColor.rgb,vec3(.03));
+   if(foot.y>78.&&foot.y<167.&&foot.z<80.&&abs(foot.x)>26.)
+     diffuseColor.rgb=min(diffuseColor.rgb,vec3(.082,.04,.025));`,
+ `if(foot.y<25.&&diffuseColor.r>diffuseColor.g*1.18)diffuseColor.rgb=vec3(.52);`,
+ '', '', '', '', ''
+]
+function scanMaterial(source,index){
+ const material=source.material.clone()
+ material.map.anisotropy=16
+ for(const map of [material.normalMap,material.roughnessMap,material.aoMap])if(map)map.anisotropy=16
+ const finish=finishes[index]
+ if(finish){
+   material.customProgramCacheKey=()=>'footwear-'+index
+   material.onBeforeCompile=shader=>{
+     shader.vertexShader='attribute vec3 localShoe; varying vec3 foot;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfoot=localShoe;')
+     shader.fragmentShader='varying vec3 foot;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{'+finish+'}')
+   }
  }
+ return material
+}
+export function fit(shoe,female,index,skin=0xcc9572,scans){
+ const open=index>=collars.length
+ const key=index+':'+female+':'+(open?skin:0)
+ if(!cache.has(key)){
+   if(open){
+     cache.set(key,{geometry:build(shoe,female,index,skin),material:new T.MeshStandardMaterial({vertexColors:true,roughness:isPump(index)?.35:.62})})
+   }else{
+     const source=scans.getObjectByName('scan'+index)
+     cache.set(key,{geometry:pair(source,shoe,female),material:scanMaterial(source,index)})
+   }
+ }
+ Object.assign(shoe,cache.get(key))
 }
 
 export function tuck(trousers,female,index){
- const tall=['boot','hiker','high'].includes(looks[index][0])
+ const cropped=index>=collars.length
+ const cuff=isPump(index)?.186:.133
+ const height=collars[index]??cuff,tall=height>.13
  const geometry=trousers.geometry=trousers.geometry.clone()
  const a=geometry.attributes.position
  for(let i=0;i<a.count;i++){
    const x=a.getX(i),y=a.getY(i),z=a.getZ(i)
-   const taper=(tall?.56:.24)*(1-T.MathUtils.smoothstep(y,tall?.13:.07,tall?.27:.12))
-   a.setXYZ(i,T.MathUtils.lerp(x,Math.sign(x)*(female?.111:.091),taper),y,T.MathUtils.lerp(z,female?-.077:-.088,taper))
+   let hem=y
+   if(cropped)hem=y+Math.max(0,cuff-y)*.91
+   const taper=(tall?.56:.24)*(1-T.MathUtils.smoothstep(y,height*.7,height+.055))
+   a.setXYZ(i,T.MathUtils.lerp(x,Math.sign(x)*(female?.111:.091),taper),hem,T.MathUtils.lerp(z,female?-.077:-.088,taper))
  }
 }

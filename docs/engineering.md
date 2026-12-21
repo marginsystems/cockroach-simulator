@@ -13,7 +13,7 @@ The camera sits 13.5 cm above the road in chase mode. Switch to ground view and 
 ## How a footstep becomes a hazard
 
 1. [walk.js](../walk.js) reads the captured walk from `public/walk.bin` using the channel names in `bones.json`. It samples each rig’s neutral ankle and toe transforms. Heel strike, flat stance, toe roll and swing are evaluated against that rest pose.
-2. During stance, the ankle travels backward relative to the hips at the walker’s forward speed. This keeps the planted shoe from skating. [shoes.js](../shoes.js) builds eight styles with different uppers, soles, laces and trim, then binds each pair to the foot bones.
+2. During stance, the ankle travels backward relative to the hips at the walker’s forward speed. This keeps the planted shoe from skating. [shoes.js](../shoes.js) binds 13 shoe variants to the foot bones. The two flip-flops and two pumps use the [MakeHuman foot](../foot.json) extracted from the CC0 MPFB base mesh. To rebuild the mesh, run `python3 tools/extract-foot.py /path/to/mpfb/data/3dobjs/base.obj` from the repository root, then regenerate the sole samples.
 3. [measure.mjs](../measure.mjs) samples the skinned shoe vertices at 100 phases per stride for each rig and style. Each foot in `soles.json` stores centre X, minimum Y, centre Z, width and length.
 4. [crowd.js](../crowd.js) interpolates those samples, aligns the lower sole with the street and predicts the next landing from the walker’s speed and phase. An orange ring appears up to 0.47 seconds before a nearby landing. A hit requires a low sole, a low cockroach and horizontal overlap with the footprint.
 5. The renderer tests whole-body bounds against the camera frustum, including the reflected vertical extent. It can draw another copy of a walker farther along the lane while the previous one is still on screen. Distant walkers use the same continuous stride clock as nearby ones.
@@ -72,3 +72,17 @@ When sound is enabled, a second loop adds indistinct crowd chatter. Six stereo c
 [traffic.js](../traffic.js) maps simulation time to distance along the street. Each walker has a different rhythm. A smooth speed ramp brings some walkers to a stop during double support. People approaching the runner step aside, and the first waits as he runs past. Footfall warnings sample the same distance curve as the character animation and solve for the next landing time.
 
 The commuter uses the 49-frame Neutral_FR capture from Coastline, rotated to right heel strike. His free arm follows the capture while the other carries the case. His shoes can both leave the pavement during flight. Run `node measure.mjs` after changing the gait or footwear to regenerate the contact samples.
+
+### Open shoes and walking sticks
+
+The heel tip of a pump can land before the forefoot. Each frame in `soles.json` retains the full shoe bounds, followed for pumps by two independent patches. Each patch stores minimum height, minimum and maximum forward distance, and minimum and maximum lateral distance in metres. Collision detection, puddles and contact shadows use these separate patches so the space under the arch stays open.
+
+A right-hand cane advances with the opposite foot. Its reach decreases by the distance walked during stance. A second correction cancels the sideways movement of the hips. During swing the ferrule rises and advances to the next plant. Two suited commuters pass half a street circuit apart, carrying different leather cases.
+
+### Photographed soles
+
+The nine closed pairs in `public/footwear.glb` originate from scans credited in [credits.txt](../public/credits.txt). Each scan retains its UV layout, upper, outsole and tread. Source photographs and the corresponding maps are 1024 × 1024 in this release. The mesh is aligned in millimetres with the toe facing +Z, the back of the heel about 70 mm behind the ankle, and the loaded sole at −4 mm. The import aligns the heel and ball with the ground using the lower profile of the scan. The scan is mirrored at the other ankle with reversed triangle winding. Both feet share one material and one draw per actor.
+
+The loader treats base color as sRGB and normals and roughness as linear. For eight scans the normal map comes from the model. For the low white sneaker the surface gradients are derived from the photograph. Roughness uses a mix of source roughness or inverse gloss, material-specific response and local texture variation. The white sneaker uses image luminance instead of a measured gloss channel. Packed maps store occlusion in red where supplied, roughness in green, and zero metalness in blue. Color overrides are applied only in the game, so the attributed source scans can still contain the manufacturers’ marks.
+
+The static street stays fixed. Shoes move through the existing Cycles probe volume and cast live shadows. Run `node measure.mjs` after changing the GLB, offsets or gait. The same fitting code runs during measurement and play.

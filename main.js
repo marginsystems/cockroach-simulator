@@ -31,7 +31,7 @@ export async function load(asset,signal){
    ...['Diffuse','nor_gl','arm'].map(k=>textures.loadAsync(asset('./scans/'+k+'.jpg'))),
    textures.loadAsync(asset('./light.jpg')),textures.loadAsync(asset('./scans/london.jpg')),
    new HDRLoader().loadAsync(asset('./sky.hdr')),
-   model('roach.glb'),model('civilians.glb'),
+   model('roach.glb'),model('civilians.glb'),model('footwear.glb'),
    fetch(asset('./walk.bin')).then(r=>{
      if(!r.ok)throw new Error('Walk data unavailable')
      return r.arrayBuffer()
@@ -44,7 +44,7 @@ export async function load(asset,signal){
  if(display.renderer.getContext().isContextLost())throw Error("WebGL context lost")
  start(values)
 }
-function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...props]){
+function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rush,...props]){
  sky.mapping=hdr.mapping=T.EquirectangularReflectionMapping
  sky.colorSpace=T.SRGBColorSpace
  scene.background=sky;scene.environment=hdr;scene.environmentIntensity=.56;scene.backgroundIntensity=.91
@@ -78,7 +78,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,rush,...prop
  const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
  const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91)
  const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big,sign,width,roll){road.splash(x,z,t,big,big?Math.PI/2:heading,width);water.burst(x,z,big,sign,width,roll);if(roll)return;if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
- const walkers=crowd(scene,cast.scene,motion,shadow,fx,rush)
+ const walkers=crowd(scene,cast.scene,motion,shadow,fx,rush,footwear.scene)
  lightActors(scene,probes)
  const bestKey=()=>'roach-best-'+stage
  function readBest(){try{record=Number(localStorage.getItem(bestKey()))||0}catch{record=0}}

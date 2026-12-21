@@ -33,7 +33,7 @@ for(const [name,file] of Object.entries(JSON.parse(readFileSync('dist/manifest.j
    const bytes=Buffer.concat(file.parts.map(([path,length])=>{
      const part=readFileSync('dist/'+path)
      assert.equal(part.length,length)
-     assert.ok(length<=192*1024)
+     assert.ok(length<=2*1024*1024)
      return part
    }))
    const original=readFileSync(name.startsWith('scans/')?name:'public/'+name)
@@ -202,5 +202,44 @@ test('all nine imported pairs retain UVs and separate color, normal and roughnes
    const {normalTexture,pbrMetallicRoughness:surface}=manifest.materials[p.material]
    assert.equal(new Set([normalTexture.index,surface.baseColorTexture.index,surface.metallicRoughnessTexture.index]).size,3)
    assert.equal(surface.metallicFactor,0)
+ }
+})
+
+import {seatFoot} from './open-shoes.js'
+import {yielding} from './traffic.js'
+
+test('a pump rotates the hindfoot and keeps toes flat and shin upright',()=>{
+ const [heel,rear]=seatFoot(1,-20)
+ const [ball]=seatFoot(0,130)
+ assert.ok(heel>55&&heel<64&&rear> -20)
+ assert.ok(Math.abs(ball-4)<1)
+ assert.ok(seatFoot(40,0)[1]<seatFoot(5,0)[1]-12)
+ assert.equal(seatFoot(140,0)[1],seatFoot(110,0)[1])
+})
+
+test('the yielding clip plants two broad soles through the hold and keeps them locked',()=>{
+ const poses=JSON.parse(readFileSync('yield.json'))
+ const a=itinerary(3,0,.96)
+ for(const t of [2.1,2.45,2.8]){
+   const d=travel(a,t)
+   assert.ok(yielding(a,d))
+   const frame=Math.floor(strides(a,d)*100)
+   for(const k of [0,1]){
+     const foot=poses[frame][k],next=poses[frame+1][k]
+     assert.ok(Math.abs(foot[1])<.001&&Math.abs(next[1])<.001)
+     assert.ok(foot[6]-foot[5]>.14)
+     assert.ok(Math.abs(next[2]-foot[2]+.01276478)<.00012)
+   }
+ }
+ assert.ok(!yielding(a,travel(a,4)))
+})
+
+test('ordinary walkers vary pace through successive strides without freezing',()=>{
+ for(let lane=0;lane<9;lane++)for(let j=0;j<6;j++){
+   if(lane===3&&j===0)continue
+   const a=itinerary(lane,j,1,lane===3&&j>=4)
+   const rates=Array.from({length:80},(_,i)=>(travel(a,(i+1)/20)-travel(a,i/20))*20)
+   assert.ok(Math.min(...rates)>.3)
+   assert.ok(Math.max(...rates)-Math.min(...rates)>.08)
  }
 })

@@ -3,6 +3,18 @@ import foot from './foot.json' with {type:'json'}
 
 // MPFB left foot, mirrored about the ankle for the opposite shoe.
 // Coordinates are millimetres in the same neutral frame as the closed shoes.
+export function seatFoot(y,z){
+ // Rotate the hindfoot about the ball, flex the toes back onto the flat
+ // forepart and blend into an upright tibia above the ankle (millimetres).
+ const pitch=Math.atan2(61,129)*(1-T.MathUtils.smoothstep(z,80,126))
+ const calf=T.MathUtils.smoothstep(y,53,103)
+ const c=Math.cos(pitch),s=Math.sin(pitch)
+ const depth=110+(z-110)*c-y*s
+ // Seat the heel in the cup and follow the curved shank into the toe box.
+ const arch=11*Math.exp(-(((depth-69)/34)**2))
+ const height=4+y*c+(110-z)*s-arch-3*(1-T.MathUtils.smoothstep(depth,0,35))
+ return [T.MathUtils.lerp(height,y+55,calf),T.MathUtils.lerp(depth,z,calf)]
+}
 export function exposedFoot({side,skin,add,cord,last,accent,sole,rubber,heel}){
  const mesh=new T.BufferGeometry()
  const positions=[],nails=[],indices=foot.index.slice()
@@ -13,12 +25,12 @@ export function exposedFoot({side,skin,add,cord,last,accent,sole,rubber,heel}){
    let tint=0
    if(y>15&&z>144)for(const [cx,cz,w,d] of beds){
      const radius=Math.hypot((x-cx)/w,(z-cz)/d)
-     tint=Math.max(tint,.39*(1-T.MathUtils.smoothstep(.75,1.18,radius)))
+     tint=Math.max(tint,.39*(1-T.MathUtils.smoothstep(radius,.75,1.18)))
    }
    nails.push(tint)
    const calf=T.MathUtils.smoothstep(y,92,154)
-   const rise=heel?65*(1-T.MathUtils.smoothstep(-22,116,z)):0
-   positions.push(side*(x+calf*13)*(1-.27*calf),y+rise+(heel?5:8),z*(1-.16*calf))
+   const [height,depth]=heel?seatFoot(y,z):[y+8,z]
+   positions.push(side*(x+calf*13)*(1-.27*calf),height,depth*(1-.16*calf))
  }
  if(side<0)for(let i=0;i<indices.length;i+=3){
    const a=indices[i];indices[i]=indices[i+1];indices[i+1]=a

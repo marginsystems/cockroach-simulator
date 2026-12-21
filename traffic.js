@@ -2,7 +2,10 @@
 // collisions and future landing markers, including during a full stop.
 export const streetLength=15.42
 export const wrap=x=>x-streetLength*Math.floor(x/streetLength+.5)
-const rushDistance=time=>(time-2.25)*2.42
+const rushDistance=time=>{
+ const d=(time-2.25)*2.42
+ return d+.009*Math.sin((time-2.45)*11.3)+.006*Math.sin((time-2.45)*6.1)
+}
 export const rushX=(time,offset=0)=>wrap(rushDistance(time)+offset)
 const secondRunner=streetLength/2
 const tau=2*Math.PI
@@ -17,8 +20,8 @@ export function itinerary(lane,j,size,runner=false){
  const station=meeting?-.49:start+stride*(1.1+((id*47)%97)/13)
  const waits=meeting||(lane!==3&&(id%4===1||id%7===3))
  return {lane,sign,speed,stride,start,station,period:stride*(7+id%5),
-   hold:meeting?.61:waits?.26+(id%6)*.047:0,ramp:waits?.56:0,
-   depth:waits?1:.15+(id%6)*.064,phase:(id*.371+.14)%1,
+   hold:meeting?.61:0,ramp:meeting?.56:0,
+   depth:waits?.57:.15+(id%6)*.064,phase:(id*.371+.14)%1,
    z:-[.73,1.40,2.0,3.16,3.74,4.36,4.99,5.66,6.24][lane]}
 }
 export function travel(a,time){
@@ -37,7 +40,12 @@ export function travel(a,time){
  }else moved=x
  const wave=tau*moved/period
  const drift=.18*Math.sin(wave*2)+.066*Math.sin(3*wave)
- return nominal-offset+Math.sign(offset)*(moved+drift*(ramp?.46:a.depth*2))
+ const eased=nominal-offset+Math.sign(offset)*(moved+drift*(ramp?.46:a.depth*1.45))
+ // Bounded deviations in distance keep cadence, foot contacts and forecasts
+ // in sync. Taper the variation around the runner crossing.
+ const phase=a.phase*tau, beat=tau*(eased-a.station)/a.stride
+ const variation=.012*Math.sin(.84*beat+phase)+.008*Math.sin(1.39*beat-phase)
+ return eased+variation*(ramp?Math.min(1,moved)**2:1)
 }
 export function pathZ(a,distance,time){
  if(a.runner)return a.z+.032*Math.sin(distance*.78)
@@ -53,4 +61,11 @@ export function pathZ(a,distance,time){
 }
 export function strides(a,distance){
  return a.runner?distance/a.stride:(distance-a.station)/a.stride+(a.ramp?.032:a.phase)
+}
+
+// Only the pedestrian yielding to the suited runner comes to a full stop.
+export function yielding(a,distance){
+ if(!a.ramp)return false
+ const d=distance-a.station
+ return Math.abs(d-a.period*Math.round(d/a.period))<.42*a.stride
 }

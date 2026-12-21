@@ -19,7 +19,7 @@ export default defineConfig(({command}) => {
        }
        const compressed=gzipSync(source,{level:9})
        const data=compressed.length<source.length*.96?compressed:source
-       const size=192*1024,parts=[]
+       const size=2*1024*1024,parts=[]
        for(let start=0;start<data.length;start+=size){
          const part=data.subarray(start,start+size)
          const fileName='pieces/'+name.replaceAll('/','-')+'-'+parts.length+'.bin'

@@ -6,7 +6,8 @@ import {fit,tuck,isPump} from './shoes.js'
 import soles from './soles.json'
 import {wet} from './road.js'
 
-import {itinerary,travel,pathZ,strides,wrap,streetLength} from './traffic.js'
+import stopPoses from './yield.json'
+import {yielding,itinerary,travel,pathZ,strides,wrap,streetLength} from './traffic.js'
 import {suit,grip,walkingStick,canePose} from './commuter.js'
 
 // Pick by lane and arrival order so a straight run sees different silhouettes.
@@ -39,12 +40,14 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
 
  const templates=['man','woman'].map(k=>prepare(cast.getObjectByName(k)))
  const walks=templates.map(model=>groundedWalk(model,bytes))
+ const pauses=templates.map(model=>groundedWalk(model,bytes,false,true))
  const run=groundedWalk(templates[0],rush,true)
- function instance(model,walk,runner){
+ function instance(model,walk,runner,wait){
    const mixer=new T.AnimationMixer(model)
-   mixer.clipAction(walk).play()
+   const moving=mixer.clipAction(walk).play()
+   const waiting=wait?mixer.clipAction(wait).setEffectiveWeight(0).play():null
    const head=model.getObjectByName('DEF-head')
-   return {model,mixer,hold:runner||model.getObjectByName("WalkingStick")?grip(model):null,head}
+   return {model,mixer,moving,waiting,hold:runner||model.getObjectByName("WalkingStick")?grip(model):null,head}
  }
  const shirts=[0xedc875,0xfe6026,0x90c4c6,0x68936a,0x95222d,0xeae6dd,0x648ba9]
  const denim=[0x637993,0x27364b,0x4a4438,0x966a53,0x393944,0x819da5]
@@ -85,7 +88,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  model.scale.setScalar(size);model.rotation.y=sign*Math.PI/2
  if(runner)suit(model,j===5)
  if(elder)walkingStick(model)
- const walk=runner?run:walks[+female]
+ const walk=runner?run:walks[+female],pause=pauses[+female]
  const feet=[0,1].map(()=>{
  const warning=new T.Mesh(ring,new T.MeshBasicMaterial({color:0xff6725,transparent:true,depthWrite:false}))
  warning.scale.set(.146,1,.065);scene.add(warning)
@@ -94,7 +97,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  return {pads,warning}
  })
  scene.add(model)
- actors.push({copies:[instance(model,walk,runner)],walk,feet,route,size,elder,stickShadow:elder?shadow(.058,.058):null,offset:0,poses:runner?soles.runner[0]:soles[female?'woman':'man'][style]})
+ actors.push({copies:[instance(model,walk,runner,route.ramp&&pause)],walk,pause,feet,route,size,elder,stickShadow:elder?shadow(.058,.058):null,offset:0,poses:runner?soles.runner[0]:soles[female?'woman':'man'][style]})
  }}
  // Only recycle a walker after the whole body has cleared the lens.
  // Reflection has the same footprint reflected across the pavement.
@@ -102,7 +105,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  function present(camera){
    camera.updateProjectionMatrix();camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   for(const {copies,x,z,cycle,floor,size,walk,route,glance,offset:stickOffset} of actors){
+   for(const {copies,x,z,cycle,routeDistance,floor,size,walk,pause,route,glance,offset:stickOffset} of actors){
      let used=0
      if(z<camera.position.z+1.2||Math.abs(camera.rotation.y)>.12){
        for(let offset=-4;offset<=4;offset++){
@@ -112,13 +115,16 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
          if(!frustum.intersectsBox(bounds)&&Math.abs(worldX-camera.position.x)>2.6)continue
          if(!copies[used]){
            const model=clone(copies[0].model)
-           scene.add(model);copies.push(instance(model,walk,route.runner))
+           scene.add(model);copies.push(instance(model,walk,route.runner,route.ramp&&pause))
          }
          const {model,mixer,hold,head}=copies[used++]
          if(!model.parent)scene.add(model)
          model.visible=true;model.position.set(worldX,-floor*size,z)
          const copy=copies[used-1]
          if(copy.pose)head.quaternion.copy(copy.pose)
+         const stopping=yielding(route,routeDistance)
+         copy.moving.setEffectiveWeight(stopping?0:1)
+         copy.waiting?.setEffectiveWeight(stopping?1:0)
          mixer.setTime(cycle)
          copy.pose??=new T.Quaternion()
          copy.pose.copy(head.quaternion)
@@ -144,7 +150,9 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  const cycle=step-Math.floor(step),frame=Math.floor(cycle*100),alpha=cycle*100-frame
  a.glance=.11*Math.sin(time*1.84+route.z*7+(route.phase||0)*6)+
    (route.lane===3&&!runner?.42*(1-T.MathUtils.smoothstep(z,-3.16,-2.94)):0)
- const samples=poses[frame],next=poses[(frame+1)%100]
+ a.routeDistance=distance
+ const gait=yielding(route,distance)?stopPoses:poses
+ const samples=gait[frame],next=gait[(frame+1)%100]
  a.x=x;a.cycle=cycle
  const blend=(k,n)=>T.MathUtils.lerp(samples[k][n],next[k][n],alpha)
  const floor=a.floor=runner?0:Math.min(blend(0,1),blend(1,1))
@@ -208,7 +216,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
    }
  }
  const remaining=(k*.5-cycle+1)%1
- const target=distance+remaining*route.stride,impact=poses[k*50][k]
+ const target=distance+remaining*route.stride,impact=(yielding(route,target)?stopPoses:poses)[k*50][k]
  const tx=x+sign*(impact[2]*size+remaining*route.stride)
  f.warning.visible=false
  if(playing&&Math.abs(tx-p.x)<.48&&Math.abs(z-p.z)<1&&travel(route,time+.47*pace)>=target){

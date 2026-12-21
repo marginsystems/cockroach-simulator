@@ -8,13 +8,14 @@ import {groundedWalk,prepare} from './walk.js'
 const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(fs.readFileSync('public/civilians.glb').buffer,'')
 const {scene:scans}=await new GLTFLoader().parseAsync(fs.readFileSync('public/footwear.glb').buffer,'')
 let data={}
-for(let sex of ['man','woman','runner']){
+for(let sex of ['man','woman','runner','yield']){
  const running=sex==='runner'
- const root=running?scene.getObjectByName("man"):prepare(scene.getObjectByName(sex)),m=new T.AnimationMixer(root)
+ const stop=sex==='yield'
+ const root=running||stop?scene.getObjectByName("man"):prepare(scene.getObjectByName(sex)),m=new T.AnimationMixer(root)
  const shoes=root.getObjectByName('Footwear')
- const clip=groundedWalk(root,fs.readFileSync(running?'public/rush.bin':'public/walk.bin').buffer,running)
+ const clip=groundedWalk(root,fs.readFileSync(running?'public/rush.bin':'public/walk.bin').buffer,running,stop)
  data[sex]=[]
- for(let style=running?8:0;style<(running?9:styleCount);style++){
+ for(let style=running?8:stop?2:0;style<(running?9:stop?3:styleCount);style++){
  fit(shoes,sex==='woman',style,undefined,scans)
  const groups=[[],[]],heel=new Set()
  scene.updateMatrixWorld(true)
@@ -24,7 +25,7 @@ for(let sex of ['man','woman','runner']){
  if(isPump(style)&&v.z<(sex==='woman'?-.045:-.055))heel.add(i)
  }
  m.clipAction(clip).play()
- data[sex][running?0:style]=Array.from({length:100},(_,i)=>{
+ data[sex][running||stop?0:style]=Array.from({length:100},(_,i)=>{
  m.setTime(i/100);scene.updateMatrixWorld(true)
  const feet=groups.map(g=>{
  const points=g.map(k=>shoes.getVertexPosition(k,new T.Vector3()).applyMatrix4(shoes.matrixWorld))
@@ -48,4 +49,6 @@ for(let sex of ['man','woman','runner']){
  m.stopAllAction()
  }
 }
+fs.writeFileSync('yield.json',JSON.stringify(data.yield[0]))
+delete data.yield
 fs.writeFileSync('soles.json',JSON.stringify(data))

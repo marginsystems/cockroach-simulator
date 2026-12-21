@@ -1,3 +1,5 @@
+import {scan} from './scans.js'
+import {loadProbes,lightActors} from './probes.js'
 import './style.css'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -16,10 +18,37 @@ $('#sound').onclick=sound.toggle
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const model=f=>loader.loadAsync('./'+f)
 const textures=new T.TextureLoader()
-let loaded=0
-const tasks=[...['Diffuse','nor_gl','arm','light','london'].map(k=>textures.loadAsync('./'+k+'.jpg')),new HDRLoader().loadAsync('./sky.hdr'),model('roach.glb'),model('civilians.glb'),fetch('./walk.bin').then(r=>r.arrayBuffer()),model('chips.glb'),...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k=>model(k+'.gltf'))]
-Promise.all(tasks.map(t=>t.then(v=>{$('#label').textContent='LOADING  '+Math.round(++loaded/tasks.length*100)+'%';return v}))).then(start).catch(e=>{console.error(e);$('#label').textContent='RELOAD';$('#play').disabled=false;$('#play').onclick=()=>location.reload()})
-function start([map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
+let loaded = 0
+const imageTask = name => scan(textures, name, progress).then(image => {
+  progress(import.meta.env.PROD ? 0.1 : 1)
+  return image
+})
+const task = promise => promise.then(value => { progress(1); return value })
+const progress = value => {
+  loaded += value
+  if ($('#play').disabled) $('#label').textContent = 'LOADING  ' + Math.min(100, Math.floor(100 * loaded / tasks.length + 1e-6)) + '%'
+}
+const tasks = [
+  task(loadProbes()),
+  ...['Diffuse', 'nor_gl', 'arm'].map(imageTask),
+  task(textures.loadAsync('./light.jpg')),
+  imageTask('london'),
+  task(new HDRLoader().loadAsync('./sky.hdr')),
+  task(model('roach.glb')), task(model('civilians.glb')),
+  task(fetch('./walk.bin').then(r => {
+    if (!r.ok) throw new Error('Walk data unavailable')
+    return r.arrayBuffer()
+  })),
+  task(model('chips.glb')),
+  ...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k => task(model(k+'.gltf')))
+]
+Promise.all(tasks).then(start).catch(error => {
+  console.error(error)
+  $('#label').textContent = 'RELOAD'
+  $('#play').disabled = false
+  $('#play').onclick = () => location.reload()
+})
+function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  sky.mapping=hdr.mapping=T.EquirectangularReflectionMapping
  sky.colorSpace=T.SRGBColorSpace
  scene.background=sky;scene.environment=hdr;scene.environmentIntensity=.56;scene.backgroundIntensity=.91
@@ -47,14 +76,12 @@ function start([map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  mixer.clipAction(insect.animations[0]).play()
  const contact=shadow(.059,.09,.95)
  const rim=new T.PointLight(0xffdaae,.037,.35,2);scene.add(rim)
- const sample=document.createElement('canvas');sample.width=sample.height=256
- const ctx=sample.getContext('2d');ctx.drawImage(bake.image,0,0,256,256)
- const irradiance=ctx.getImageData(0,0,256,256).data
  let state='intro',t=0,elapsed=0,sim=0,shake=0,heading=Math.PI,bonus=-3,nearMisses=0,boost=0,cool=0,lastSplash=-1,wasWet=false,angle=0,mode=0,stage=1,record=0,stamp=0
  const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
  const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91)
  const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big){road.splash(x,z,t,big);water.burst(x,z,big);if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
  const moveCrowd=crowd(scene,cast.scene,motion,shadow,fx)
+ lightActors(scene,probes)
  const bestKey=()=>'roach-best-'+stage
  function readBest(){try{record=Number(localStorage.getItem(bestKey()))||0}catch{record=0}}
  readBest()
@@ -144,10 +171,8 @@ function start([map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
  body.position.copy(p);body.rotation.y=heading;body.scale.y=state==='dead'?.13:1
  contact.position.set(p.x,.00065,p.z);contact.rotation.y=heading
  rim.position.copy(p).add(new V(.07,.08,-.049))
- const light=irradiance[(Math.floor((9+p.z)*256/12)*256+Math.floor((p.x+6)*256/12))*4]/255
- sun.intensity=1.05+light*1.63
  sun.target.position.copy(p);sun.position.copy(p).add(new V(-2.9,3.65,-4.5))
- road.update(t,$('#world').width,$('#world').height)
+ road.update(t,display.target.width,display.target.height)
  if(intro){
  const a=.28+.105*Math.sin(t*.29)
  eye.set(Math.sin(a)*.143,.066+Math.sin(t*.42)*.003,Math.cos(a)*(innerWidth>innerHeight?.143:.23))

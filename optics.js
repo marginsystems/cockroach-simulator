@@ -4,8 +4,13 @@ export function optics(canvas,scene,camera){
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false
- const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType})
- const target=new T.WebGLRenderTarget(1,1,{samples:4,type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
+ const gl=renderer.getContext()
+ const supports4x=[gl.RGBA16F,gl.DEPTH_COMPONENT24].every(format=>
+   gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES).includes(4))
+ const samples=supports4x?4:0
+ const scale=supports4x?1:2
+ const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
+ const target=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
  const post=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={frame:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},speed:{value:0},focus:{value:.27},opening:{value:1}}
  const grade=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,vertexShader:`
@@ -43,8 +48,8 @@ export function optics(canvas,scene,camera){
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),grade))
  function resize(){
  let w=Math.round(innerWidth*devicePixelRatio),h=Math.round(innerHeight*devicePixelRatio)
- renderer.setSize(w,h,false);target.setSize(w,h)
- reflection.setSize(Math.ceil(w*.5),Math.ceil(h*.5))
+ renderer.setSize(w,h,false);target.setSize(w*scale,h*scale)
+ reflection.setSize(w*scale,h*scale)
  uniforms.pixel.value.set(1/w,1/h);camera.aspect=w/h;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)
@@ -58,5 +63,5 @@ export function optics(canvas,scene,camera){
  ground.visible=true;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(target);renderer.render(scene,camera)
  renderer.setRenderTarget(null);renderer.render(post,screen)
  }
- return {renderer,draw,reflection}
+ return {renderer,draw,reflection,target}
 }

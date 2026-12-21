@@ -23,3 +23,11 @@ To rebake, download [Urban Street 04](https://polyhaven.com/a/urban_street_04) i
 Run `node measure.mjs` to resample each civilian's two shoes at 100 phases of the walk. The collision test uses the resulting sole heights and bounds in soles.json. The pedestrian speed follows the stride length.
 
 The MIT license applies to original code. See [credits](public/credits.txt) for asset licenses and attribution.
+
+## Directional probes
+
+After the street bake finishes, run blender/probes.py in the same Blender scene. The probe receivers sample six hemispheres in Cycles at each of 9,801 locations. Walkers are excluded so moving shadows remain dynamic. Rebuild both passes if the static lighting or occluders change.
+
+public/crossing.bin contains two contiguous 33 × 9 × 33 RGBA8 volumes with X fastest. The first maps incident direction from [-1, 1] to RGB and stores half the amplitude in alpha. The second stores half the directional RGB radiance and the mean ambient term. Grid origin is (-2, 0.015, -7.5) metres, with steps (0.125, 0.25, 0.25) along the game axes. probes.js uses trilinear interpolation at the shaded point in both the main and reflected views.
+
+The source JPEGs are in scans/. Vite splits them into individually retryable parts for distribution. The browser reassembles the original files before decoding. Run `npm run build && node --test check.test.js` to check the field and verify byte equality for all four images.

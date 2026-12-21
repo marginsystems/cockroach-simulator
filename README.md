@@ -1,33 +1,68 @@
 # Cockroach Simulator
 
-Cross a London street after the rain as a brown cockroach. Slip between shoes and reach the apple. Each successful crossing brings a faster crowd. An orange outline predicts a footfall. A close call restores your dash.
+**[Play in your browser](https://cockroach-simulator.openwebarcade.com/)** · [How it works](docs/engineering.md) · [Run locally](#run-locally) · [Credits](public/credits.txt)
 
-[Play on Open Web Arcade](https://cockroach-simulator.openwebarcade.com/)
+Six legs. Nine lanes of shoes. One fallen apple.
 
-![Cockroach Simulator](cover.jpg)
+Cockroach Simulator is an open-source, third-person browser game built with **Three.js** and WebGL 2. A London street after rain looks different when the camera is a few centimetres above the asphalt. A puddle slows you down. A single footstep can end the run.
 
-## Controls
+<p align="center">
+  <a href="https://cockroach-simulator.openwebarcade.com/"><img src="docs/crossing.gif" alt="A brown cockroach waits for a red shoe, dodges boots, jumps and reaches the apple in 14.93 seconds"></a><br>
+  <em>First crossing in 14.93 seconds. Can you beat it?</em>
+</p>
 
-Move with WASD, arrow keys or the touch stick. Press Space to dash, J to jump, C to cycle the chase, ground and overhead views, Escape to pause and Enter to start or retry. M enables sound. The game starts silent and creates its audio context only on request.
+## How to cross
 
-## Build
+Watch the orange outlines. Each one predicts where a nearby shoe will land. Wait for the sole to lift, then slip through the gap. Save your dash for water or the last few centimetres to the apple. A close call instantly recharges it.
 
-Use Node 22.12 or newer. Run `npm ci`, then `npm run dev` for local development or `npm run build` to create a self-contained static site in dist. Serve the build over HTTP. WebGL 2 with floating-point render targets is required.
+The crowd gets faster after each crossing. The game keeps a separate best time for each stage when browser storage is available.
 
-## Rendering and collision
+| Action | Keyboard |
+| --- | --- |
+| Start, retry or continue | Enter |
+| Move | WASD or arrow keys |
+| Dash | Space |
+| Jump | J |
+| Cycle chase, ground and overhead cameras | C |
+| Pause or resume | Escape or P |
+| Toggle sound | M |
 
-The renderer uses the display's pixel ratio, four-sample MSAA, a depth-aware lens pass, a 4K panorama, an HDR environment and planar water reflections. The static irradiance atlas comes from Blender 4.4.3 Cycles, 48 samples with direct and indirect diffuse passes. The daylight rig uses proxy geometry for canopy, buildings and curbs. Dynamic shadows and contact shading track the skinned walkers. The roughness and normal maps preserve scanned aggregate at ground level.
+On a touchscreen, steer with the left stick and tap **Jump** or **Dash**. Use the on-screen buttons to pause or enable sound. The game starts muted.
 
-To rebake, download [Urban Street 04](https://polyhaven.com/a/urban_street_04) in 4K HDR as blender/street.hdr. Run blender/bake.py in Blender's scripting workspace. The script creates a new scene and writes the float map beside the script. Run blender/encode.py with NumPy and OpenCV after the bake finishes to update public/light.jpg.
+## Run locally
 
-Run `node measure.mjs` to resample both feet on both civilian rigs in each of the eight shoe styles at 100 phases of the walk. The collision test uses the resulting sole heights and bounds in soles.json. The pedestrian speed follows the stride length.
+Use Node.js 22.12 or newer and a browser with WebGL 2 and floating-point render targets. The repository includes the baked lighting, animation data and scene assets. You only need Blender to change the lighting bake.
 
-The MIT license applies to original code. See [credits](public/credits.txt) for asset licenses and attribution.
+```sh
+git clone https://github.com/marginsystems/cockroach-simulator.git
+cd cockroach-simulator
+npm ci
+npm run dev
+```
 
-## Directional probes
+Open the local URL printed by Vite. To build, test and preview the production version, run these commands from the repository root.
 
-After the street bake finishes, run blender/probes.py in the same Blender scene. The probe receivers sample six hemispheres in Cycles at each of 9,801 locations. Walkers are excluded so moving shadows remain dynamic. Rebuild both passes if the static lighting or occluders change.
+```sh
+npm run build
+node --test check.test.js
+npm run preview
+```
 
-public/crossing.bin contains two contiguous 33 × 9 × 33 RGBA8 volumes with X fastest. The first maps incident direction from [-1, 1] to RGB and stores half the amplitude in alpha. The second stores half the directional RGB radiance and the mean ambient term. Grid origin is (-2, 0.015, -7.5) metres, with steps (0.125, 0.25, 0.25) along the game axes. probes.js uses trilinear interpolation at the shaded point in both the main and reflected views.
+Serve the entire `dist/` directory over HTTP or HTTPS. The production loader fetches binary pieces relative to the page, so opening the HTML file directly will fail. Build before testing because the integrity tests read the generated manifest.
 
-The source JPEGs are in scans/. Vite packs the scans and scene assets into independently retryable 192 KiB pieces, using gzip where it reduces size. The browser reassembles the original files before decoding. Network reads start alongside the renderer download and the timeout resets on every received block. Run `npm run build && node --test check.test.js` to check the field and verify byte equality for all packed assets and planted-foot stability.
+## Inside the game
+
+| What you see | How it works |
+| --- | --- |
+| A shoe planting flat | [Walk retargeting](walk.js) and [measured sole bounds](measure.mjs) drive the pose and the hit test. |
+| A reflection breaking apart | The [puddle shader](road.js) combines waves from paired contact points before shading the surface. |
+| A moving shadow in baked sunlight | [Cycles](blender/bake.py) supplies static light. [Directional probes](probes.js) and live shadows light the moving cast. |
+| A street at insect scale | [Camera motion](main.js), [depth blur and lens distortion](optics.js) keep the shell sharp and the skyline distant. |
+
+Read the [engineering notes](docs/engineering.md) for the render passes, crowd simulation, sound system, asset delivery and instructions for rebuilding generated data.
+
+## License and attribution
+
+Margin Systems releases the original game code under the [MIT License](LICENSE). The Poly Haven scans, HDR environment and props, along with the MakeHuman and Quaternius civilian assets listed in the credits, are CC0. The cockroach and walking motion use CC BY 4.0. Fonts and sounds have separate terms. See the [asset credits and license notices](public/credits.txt) before reusing them.
+
+The gameplay recording shows [CK’s cockroach](https://sketchfab.com/3d-models/cead55b8aa8643d48d67240bad028592), scaled and recolored, and retargeted walking motion from [100STYLE](https://www.ianxmason.com/100style/) by Ian Mason, Sebastian Starke and Taku Komura. Both sources are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

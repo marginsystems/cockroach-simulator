@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#16140f"><link rel="icon" href="data:,"><title>Cockroach Simulator</title></head>
+<body>
+<canvas id="world"></canvas>
+<div id="shade"></div>
+<header><button id="sound" aria-label="Toggle sound" title="Sound (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z" fill="currentColor"/><path id="waves" d="M16 10l5 5m0-5-5 5"/></svg></button><button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button></header>
+<main>
+<div id="tag"><i></i><span id="location">LONDON &nbsp; / &nbsp; AFTER THE RAIN</span></div>
+<h1 id="title">COCKROACH<br><em>SIMULATOR</em></h1>
+<p id="story">Cross the street. Dodge the shoes.<br>Reach the fallen apple in one piece.</p>
+<button id="play" disabled><span id="label">LOADING</span><svg viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></button>
+<div id="record"></div>
+</main>
+<footer><span><kbd>WASD</kbd> Move</span><span><kbd>SPACE</kbd> Dash</span><span><kbd>C</kbd> Camera</span><span><kbd>ESC</kbd> Pause</span></footer>
+<section id="hud" hidden><div id="track"><strong id="dist"></strong><div class="meter"><i id="progress"></i></div><b id="time"></b></div><div id="charge"><span id="dashText">DASH</span><div class="meter"><i id="energy"></i></div></div><div id="alert"></div><div id="marker">◆</div><div id="stick"><i></i></div><button id="boost">DASH</button></section>
+<script type="module" src="./main.js"></script></body></html>

@@ -1,0 +1,12 @@
+{
+ "title":"Cockroach Simulator",
+ "summary":"Race a brown cockroach through nine lanes of giant shoes on a rain-slick London street. Dodge stomps and dash to the fallen apple.",
+ "description":"You are a cockroach on a London crossing just after the rain. Thread your way between moving shoes to reach the red apple across the street. Orange outlines warn where a foot will land. Puddles slow you down, so save a dash for the water or risk a close call to refill it instantly. Beat your best time and face a faster crowd on the next crossing. Switch between three camera heights to see the street from an insect’s perspective.",
+ "developer":"Margin Systems",
+ "developer_url":"https://github.com/marginsystems",
+ "engine":"three-js","genre":"arcade","license":"mit",
+ "source_url":"https://github.com/marginsystems/cockroach-simulator",
+ "license_url":"https://github.com/marginsystems/cockroach-simulator/blob/main/LICENSE",
+ "controls":"WASD or arrows to move, Space to dash, C to change camera, Escape to pause, Enter to start or retry, M for sound. On touchscreens use the stick and Dash.",
+ "cover":"cover.jpg","rights_confirmed":true,"policy_confirmed":true
+}

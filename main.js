@@ -1,0 +1,190 @@
+import './style.css'
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {optics} from './optics.js'
+import {street,wet} from './road.js'
+import {crowd,shadows} from './crowd.js'
+import {dress,waterFX} from './dressing.js'
+import {soundtrack} from './audio.js'
+
+const $=selector=>document.querySelector(selector),V=T.Vector3,clamp=T.MathUtils.clamp
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.004,65)
+const display=optics($('#world'),scene,camera),sound=soundtrack()
+$('#sound').onclick=sound.toggle
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const model=f=>loader.loadAsync('./'+f)
+const textures=new T.TextureLoader()
+let loaded=0
+const tasks=[...['Diffuse','nor_gl','arm','light','london'].map(k=>textures.loadAsync('./'+k+'.jpg')),new HDRLoader().loadAsync('./sky.hdr'),model('roach.glb'),model('civilians.glb'),fetch('./walk.bin').then(r=>r.arrayBuffer()),model('chips.glb'),...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k=>model(k+'.gltf'))]
+Promise.all(tasks.map(t=>t.then(v=>{$('#label').textContent='LOADING  '+Math.round(++loaded/tasks.length*100)+'%';return v}))).then(start).catch(e=>{console.error(e);$('#label').textContent='RELOAD';$('#play').disabled=false;$('#play').onclick=()=>location.reload()})
+function start([map,norm,arm,bake,sky,hdr,insect,cast,motion,...props]){
+ sky.mapping=hdr.mapping=T.EquirectangularReflectionMapping
+ sky.colorSpace=T.SRGBColorSpace
+ scene.background=sky;scene.environment=hdr;scene.environmentIntensity=.56;scene.backgroundIntensity=.91
+ scene.backgroundRotation.y=scene.environmentRotation.y=2.58
+ scene.fog=new T.FogExp2(0xc8d4db,.053)
+ const sun=new T.DirectionalLight(0xffdfb2,2.15)
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
+ Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5,near:.15,far:11})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.normalBias=.00085;sun.shadow.bias=-.00014;sun.shadow.radius=2
+ scene.add(sun,sun.target,new T.HemisphereLight(0xb6d6ff,0xbba094,.59))
+ const road=street(scene,[map,norm,arm,bake],display.reflection),shadow=shadows(scene),water=waterFX(scene)
+ dress(scene,props.map(o=>o.scene),shadow)
+ const p=new V(),body=new T.Group(),bug=insect.scene
+ body.add(bug);scene.add(body);bug.scale.setScalar(.028);bug.position.set(0,.0006,.016)
+ bug.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.material.metalness=.08;m.material.roughness=.82;m.material.color.setRGB(.52,.88,.73)
+ m.material.onBeforeCompile=s=>{
+ s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+ #include <map_fragment>
+ vec3 shell=diffuseColor.rgb;
+ diffuseColor.rgb=vec3(shell.r*.69+shell.g*.11,shell.r*.147+shell.g*.48,shell.r*.043+shell.b*.51);
+ `)
+ }}})
+ const mixer=new T.AnimationMixer(bug)
+ mixer.clipAction(insect.animations[0]).play()
+ const contact=shadow(.059,.09,.95)
+ const rim=new T.PointLight(0xffdaae,.037,.35,2);scene.add(rim)
+ const sample=document.createElement('canvas');sample.width=sample.height=256
+ const ctx=sample.getContext('2d');ctx.drawImage(bake.image,0,0,256,256)
+ const irradiance=ctx.getImageData(0,0,256,256).data
+ let state='intro',t=0,elapsed=0,sim=0,shake=0,heading=Math.PI,bonus=-3,nearMisses=0,boost=0,cool=0,lastSplash=-1,wasWet=false,angle=0,mode=0,stage=1,record=0,stamp=0
+ const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
+ const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91)
+ const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big){road.splash(x,z,t,big);water.burst(x,z,big);if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
+ const moveCrowd=crowd(scene,cast.scene,motion,shadow,fx)
+ const bestKey=()=>'roach-best-'+stage
+ function readBest(){try{record=Number(localStorage.getItem(bestKey()))||0}catch{record=0}}
+ readBest()
+ 
+ function screen(next){
+ state=next;const playing=state==='play'
+ for(const q of ['main','footer','#shade'])$(q).hidden=playing
+ $('#hud').hidden=$('#pause').hidden=!playing
+ if(playing)return
+ keys.clear();stick.set(0,0);$('#stick i').style.transform=''
+ const win=next==='won',dead=next==='dead'
+ $('#location').textContent='CROSSING '+String(stage).padStart(2,'0')+'   /   '+elapsed.toFixed(2)+' S'
+ $('#title').innerHTML=dead?'FLAT AS<br><em>A PANCAKE</em>':win?'MADE<br><em>IT ACROSS</em>':'ON<br><em>PAUSE</em>'
+ $('#story').textContent=dead?'You made it '+Math.max(0,-p.z).toFixed(2)+' m. Watch for orange marks before a foot lands.':win?'The apple is yours. The next crowd walks faster.':'Time stands still. Even the shoes.'
+ $('#label').textContent=dead?'TRY AGAIN':win?'NEXT CROSSING':'RESUME'
+ $('#record').textContent=(record?'BEST   '+record.toFixed(2)+' S     /     ':'')+nearMisses+' CLOSE CALL'+(nearMisses===1?'':'S')
+ }
+ function begin(){
+ if(state==='play')return
+ if(state!=='pause'){
+ if(state==='won')stage++;bonus=-3;nearMisses=0
+ readBest();p.set(0,0,0);velocity.set(0,0);boost=cool=elapsed=shake=0;heading=Math.PI;sim=stage*.57+.28
+ $('#alert').textContent=''
+ }
+ screen('play')
+ }
+ function dash(){
+ if(cool>0||state!=='play')return
+ boost=.19;cool=1.35;sound.play('dash',.38)
+ }
+ function pause(){if(state==='play')screen('pause');else if(state==='pause')begin()}
+ $('#pause').onclick=pause
+ $('#boost').onpointerdown=dash
+ $('#play').onclick=begin
+ addEventListener('keydown',e=>{
+ if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault()
+ if(e.repeat)return
+ if(e.code==='KeyM')sound.toggle()
+ if(e.code==='KeyC')mode=(mode+1)%3
+ if(e.code==='Escape'||e.code==='KeyP')pause()
+ if(e.code==='Enter'||e.code==='Space'&&state!=='play')begin()
+ else if(e.code==='Space')dash()
+ keys.add(e.code)
+ })
+ addEventListener('keyup',e=>keys.delete(e.code))
+ addEventListener('blur',()=>{keys.clear();if(state==='play')screen('pause')})
+ const pad=$('#stick')
+ function steer(e){
+ const r=pad.getBoundingClientRect();stick.set((e.clientX-r.left-45)/34,(e.clientY-r.top-45)/34).clampLength(0,1)
+ pad.firstChild.style.transform='translate('+stick.x*34+'px,'+stick.y*34+'px)'
+ }
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);steer(e)}
+ pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))steer(e)}
+ pad.onlostpointercapture=()=>{stick.set(0,0);pad.firstChild.style.transform=''}
+ const down=(a,b)=>Number(keys.has(a)||keys.has(b))
+ function step(dt){
+ const playing=state==='play'
+ t+=dt;sim+=dt;shake*=Math.exp(-dt*13)
+ if(playing){
+ elapsed+=dt;cool=Math.max(0,cool-dt);boost=Math.max(0,boost-dt)
+ input.set(down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),down('KeyS','ArrowDown')-down('KeyW','ArrowUp')).add(stick).clampLength(0,1)
+ if(boost>0&&input.lengthSq()<.01)input.y=-1
+ if(input.lengthSq()>.01){
+ const goal=Math.atan2(input.x,input.y)
+ heading+=Math.atan2(Math.sin(goal-heading),Math.cos(goal-heading))*(1-Math.exp(-dt*22))
+ }
+ input.multiplyScalar(boost>0?1.57:wasWet?.41:.535)
+ velocity.lerp(input,1-Math.exp(-dt*(boost>0?45:23)))
+ p.x=clamp(p.x+velocity.x*dt,-1.22,1.22);p.z=clamp(p.z+velocity.y*dt,-6.84,.03)
+ const waterHere=wet(p.x,p.z)
+ if(waterHere&&(!wasWet||velocity.length()>.09&&t-lastSplash>.12)){fx.splash(p.x,p.z,false);lastSplash=t}
+ wasWet=waterHere
+ mixer.update(dt*velocity.length()*2.65)
+ }else{heading=2.48+.07*Math.sin(t*.76);mixer.update(dt*.032)}
+ const hit=moveCrowd(sim,p,playing,1+Math.min(.75,(stage-1)*.12))
+ water.tick(dt)
+ if(playing&&hit){sound.play('smash',.71);screen('dead')}
+ else if(playing&&p.distanceTo(new V(0,0,-6.91))<.143){
+ if(!record||elapsed<record){record=elapsed;try{localStorage.setItem(bestKey(),String(record))}catch{}}
+ screen('won')
+ }
+ }
+ 
+ function render(){
+ const intro=state==='intro',moving=state==='play'&&velocity.length()>.04
+ sound.update(moving,state==='pause')
+ body.position.copy(p);body.rotation.y=heading;body.scale.y=state==='dead'?.13:1
+ contact.position.set(p.x,.00065,p.z);contact.rotation.y=heading
+ rim.position.copy(p).add(new V(.07,.08,-.049))
+ const light=irradiance[(Math.floor((9+p.z)*256/12)*256+Math.floor((p.x+6)*256/12))*4]/255
+ sun.intensity=1.05+light*1.63
+ sun.target.position.copy(p);sun.position.copy(p).add(new V(-2.9,3.65,-4.5))
+ road.update(t,$('#world').width,$('#world').height)
+ if(intro){
+ const a=.28+.105*Math.sin(t*.29)
+ eye.set(Math.sin(a)*.143,.066+Math.sin(t*.42)*.003,Math.cos(a)*(innerWidth>innerHeight?.143:.23))
+ target.set(innerWidth>innerHeight?-.054:0,innerWidth>innerHeight?.024:.111,.008)
+ camera.fov=innerWidth>innerHeight?48:74
+ }else{
+ const [height,back,fov]=[[.135,.19,64],[.072,.165,70],[.32,.24,60]][mode]
+ angle+=(velocity.x*.11-angle)*.13
+ eye.set(p.x-angle,height+Math.sin(t*150)*shake+(moving?.0012*Math.sin(t*34):0),p.z+back+boost*.12)
+ target.set(p.x+angle*.63,mode===1?.033:.011,p.z-(mode===2?.184:.132)+velocity.y*.031)
+ camera.fov=fov+boost*37
+ }
+ camera.position.copy(eye);camera.lookAt(target);camera.rotateZ(-angle*.4+shake*1.25*Math.sin(t*127))
+ display.draw(road.plane,camera.position.distanceTo(p),intro?1:0,boost*4.5)
+ if(state==='play'){
+ const remaining=Math.hypot(p.x,p.z+6.91)
+ $('#dist').textContent=remaining.toFixed(2)+' m';$('#time').textContent=elapsed.toFixed(1)+' s'
+ $('#progress').style.transform='scaleX('+clamp(1-remaining/6.91,0,1)+')'
+ $('#energy').style.transform='scaleX('+(1-cool/1.35)+')'
+ $('#dashText').textContent=cool?'READY IN '+cool.toFixed(1):'DASH'
+ const point=fruit.clone().project(camera)
+ $('#marker').style.left=clamp(50+point.x*50,4,96)+'%'
+ $('#marker').style.top=clamp(50-point.y*50,14,80)+'%'
+ $('#marker').textContent=Math.abs(point.x)>.94?(point.x<0?'◀':'▶'):'◆'
+ $('#alert').textContent=elapsed-bonus<.68?'CLOSE CALL   /   DASH READY':remaining<1.1&&Math.abs(p.x)>.15?'MOVE '+(p.x>0?'LEFT':'RIGHT')+' TO THE APPLE':''
+ }
+ }
+ function loop(now){
+ const dt=Math.min(.085,(now-stamp)*.001);stamp=now
+ if(state==='play'||state==='intro'){
+ const count=Math.max(1,Math.ceil(dt/.016))
+ for(let i=0;i<count&&(state==='play'||state==='intro');i++)step(dt/count)
+ render()
+ }else{sound.update(false,true)}
+ requestAnimationFrame(loop)
+ }
+ addEventListener('resize',render)
+ step(.01);render();$('#play').disabled=false;$('#label').textContent='START RUN'
+ requestAnimationFrame(loop)
+}

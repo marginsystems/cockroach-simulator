@@ -1,22 +1,27 @@
+import {fit} from './shoes.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import fs from 'fs'
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:256,height:256})
-import {walking,prepare} from './walk.js'
+import {groundedWalk,prepare} from './walk.js'
 const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(fs.readFileSync('public/civilians.glb').buffer,'')
 let data={}
 for(let sex of ['man','woman']){
  const root=prepare(scene.getObjectByName(sex)),m=new T.AnimationMixer(root)
  const shoes=root.getObjectByName('Footwear')
+ const clip=groundedWalk(root,fs.readFileSync('public/walk.bin').buffer)
+ data[sex]=[]
+ for(let style=0;style<8;style++){
+ fit(shoes,sex==='woman',style)
  const groups=[[],[]]
  scene.updateMatrixWorld(true)
  for(let i=0;i<shoes.geometry.attributes.position.count;i++){
  let v=shoes.getVertexPosition(i,new T.Vector3()).applyMatrix4(shoes.matrixWorld)
  groups[+(v.x>0)].push(i)
  }
- m.clipAction(walking(fs.readFileSync('public/walk.bin').buffer)).play()
- data[sex]=Array.from({length:100},(_,i)=>{
+ m.clipAction(clip).play()
+ data[sex][style]=Array.from({length:100},(_,i)=>{
  m.setTime(i/100);scene.updateMatrixWorld(true)
  const feet=groups.map(g=>{
  let box=new T.Box3()
@@ -24,8 +29,10 @@ for(let sex of ['man','woman']){
  const c=box.getCenter(new T.Vector3()),s=box.getSize(new T.Vector3())
  return [c.x,box.min.y,c.z,s.x,s.z].map(n=>+n.toFixed(4))
  })
- if(i%10===0)console.log(sex,i,feet)
+
  return feet
  })
+ m.stopAllAction()
+ }
 }
 fs.writeFileSync('soles.json',JSON.stringify(data))

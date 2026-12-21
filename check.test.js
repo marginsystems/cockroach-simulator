@@ -25,11 +25,33 @@ test('the directional field covers the street, with both canopy shade and direct
   assert.ok(brightest > darkest * 3)
 })
 
-for (const name of ['Diffuse','nor_gl','arm','london']) {
-  test(name + ' scan reconstructs byte for byte after build', () => {
-    const files = readdirSync('dist/scans').filter(f => f.startsWith(name+'-'))
-    const parts = files.map((_,i) => readFileSync('dist/scans/'+name+'-'+i+'.bin'))
-    assert.ok(parts.every(data => data.length <= 896*1024))
-    assert.ok(Buffer.concat(parts).equals(readFileSync('scans/'+name+'.jpg')))
-  })
+import {gunzipSync} from 'node:zlib'
+for(const [name,file] of Object.entries(JSON.parse(readFileSync('dist/manifest.json')))){
+ test(name+' reconstructs byte for byte',()=>{
+   const bytes=Buffer.concat(file.parts.map(([path,length])=>{
+     const part=readFileSync('dist/'+path)
+     assert.equal(part.length,length)
+     assert.ok(length<=192*1024)
+     return part
+   }))
+   const original=readFileSync(name.startsWith('scans/')?name:'public/'+name)
+   assert.ok((file.gzip?gunzipSync(bytes):bytes).equals(original))
+ })
 }
+
+test('all shoes plant flat and stay planted without skating through midstance',()=>{
+ const soles=JSON.parse(readFileSync('soles.json'))
+ for(const rig of ['man','woman']){
+   assert.equal(soles[rig].length,8)
+   for(const samples of soles[rig]){
+     for(let k=0;k<2;k++){
+       const planted=samples.slice(50*k+12,50*k+36)
+       for(const [i,pair] of planted.entries()){
+         assert.ok(Math.abs(pair[k][1])<.001)
+         assert.ok(Math.abs(pair[k][2]+i*1.276478/100-planted[0][k][2])<.001)
+       }
+       assert.ok(samples[70-50*k][k][1]>.025)
+     }
+   }
+ }
+})

@@ -3,8 +3,8 @@ import * as T from 'three'
 const width = 33, height = 9, depth = 33
 const bytesPerGrid = width * height * depth * 4
 
-export async function loadProbes() {
-  const response = await fetch('./crossing.bin')
+export async function loadProbes(url) {
+  const response = await fetch(url)
   if (!response.ok) throw new Error('Crossing probes unavailable')
   const data = await response.arrayBuffer()
   if (data.byteLength !== bytesPerGrid * 2) throw new Error('Unexpected crossing probe size')

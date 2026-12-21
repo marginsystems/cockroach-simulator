@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
-import {prepare,walking} from './walk.js'
+import {prepare,groundedWalk} from './walk.js'
+import {fit,tuck} from './shoes.js'
 import soles from './soles.json'
 import {wet} from './road.js'
 
@@ -17,45 +18,41 @@ export function shadows(scene){
 }
 
 export function crowd(scene,cast,bytes,shadow,fx){
- const walk=walking(bytes)
+
  const templates=['man','woman'].map(k=>prepare(cast.getObjectByName(k)))
+ const walks=templates.map(model=>groundedWalk(model,bytes))
  const shirts=[0xedc875,0xfe6026,0x90c4c6,0x68936a,0x95222d,0xeae6dd,0x648ba9]
  const denim=[0x637993,0x27364b,0x4a4438,0x966a53,0x393944,0x819da5]
- const leather=[0x997764,0xd38f65,0x48404a,0x896654,0xf7e7d3,0x555754]
+ const complexions=[0xffe4d1,0xa47056,0xe6ae8a,0x814e39,0xfff6ea,0xcc9572]
+ const hair=[0x331d13,0x251a18,0x98512f,0xd1a56f,0x71665b]
  const actors=[]
  const ring=new T.RingGeometry(.88,1,56).rotateX(-Math.PI/2)
  for(let lane=0;lane<9;lane++){
  const z=-[.73,1.44,2.17,2.89,3.63,4.29,4.99,5.66,6.24][lane]
  const sign=lane%2?1:-1
- for(let j=0;j<4;j++){
- const i=lane*4+j,female=(i*13+lane*3)%5<2,model=clone(templates[+female])
- const size=.92+.11*((i*7)%13)/13
+ for(let j=0;j<6;j++){
+ const i=lane*6+j,female=(j+lane)%2===0,model=clone(templates[+female])
+ const size=(female?.89:.96)+.12*((i*7)%13)/13
+ const style=(j*5+lane*3+Math.floor(lane/2))%8
  let skeleton
  model.traverse(o=>{
  if(!o.isMesh)return
- if(o.name.startsWith('Hair_'))o.visible=o.name==='Hair_'+(female?['short03','braid01','ponytail01']:['short02','short04','short01'])[i%3]
+ if(o.name.startsWith('Hair_'))o.visible=o.name==='Hair_'+(female?['short03','braid01','ponytail01']:['short02','short04','short01'])[(i+lane)%3]
  if(!o.visible)return
  if(o.isSkinnedMesh){skeleton??=o.skeleton;o.skeleton=skeleton;o.boundingSphere=new T.Sphere(new T.Vector3(0,.93,0),1.2)}
  o.material=o.material.clone()
  if(o.name==='Shirt')o.material.color.setHex(shirts[(i+lane)%7])
  if(o.name==='Trousers')o.material.color.setHex(denim[(i+lane)%6])
- if(o.name==='Footwear'){o.material.color.setHex(leather[(i*5+lane)%6]);o.material.roughness=.59
- o.material.onBeforeCompile=s=>{
- s.vertexShader='varying vec3 boot;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nboot=position;')
- s.fragmentShader='varying vec3 boot;\n'+s.fragmentShader.replace('#include <map_fragment>',`
- #include <map_fragment>
- vec3 st=fract(floor(boot*1300.)*.1031);
- st+=dot(st,st.yxz+33.33);
- float leather=fract((st.x+st.y)*st.z);
- diffuseColor.rgb*=.82+.42*leather;
- diffuseColor.rgb=mix(vec3(.021,.019,.017),diffuseColor.rgb,smoothstep(.019,.022,boot.y));
- `)
- }}
+ if(o.name==='Footwear')fit(o,female,style)
+ if(o.name==='Trousers')tuck(o,female,style)
+ if(o.name==='Head'||o.name==='Hands')o.material.color.setHex(complexions[(i*5+lane)%6])
+ if(o.name.startsWith('Hair_'))o.material.color.setHex(hair[(i*7+lane)%5])
  o.castShadow=true;o.receiveShadow=true
  })
  model.scale.setScalar(size);model.rotation.y=sign*Math.PI/2
+ const walk=walks[+female]
  const mixer=new T.AnimationMixer(model);mixer.clipAction(walk).play()
- const rate=.78+((lane*7)%9)*.048
+ const rate=(.78+((lane*7)%9)*.048)/size
  const speed=1.276478*size*rate
  const feet=[0,1].map(()=>{
  const warning=new T.Mesh(ring,new T.MeshBasicMaterial({color:0xff6725,transparent:true,depthWrite:false}))
@@ -63,27 +60,54 @@ export function crowd(scene,cast,bytes,shadow,fx){
  return {contact:shadow(.39,.19),warning,wasDown:false}
  })
  scene.add(model)
- actors.push({model,mixer,feet,z,sign,size,speed,rate,start:j*2.57+((lane*1.73+.22)%2.57),phase:(i*.371+.14)%1,poses:soles[female?'woman':'man']})
+ actors.push({copies:[{model,mixer}],walk,feet,z,sign,size,speed,rate,start:j*2.57+((lane*1.73+.22)%2.57),phase:(i*.371+.14)%1,poses:soles[female?'woman':'man'][style]})
  }}
- return (t,p,playing,pace)=>{
+ // Only recycle a walker after the whole body has cleared the lens.
+ // Reflection has the same footprint reflected across the pavement.
+ const frustum=new T.Frustum(),matrix=new T.Matrix4(),bounds=new T.Box3()
+ function present(camera){
+   camera.updateProjectionMatrix();camera.updateMatrixWorld()
+   frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   for(const {copies,x,z,cycle,floor,size,walk} of actors){
+     let used=0
+     if(z<camera.position.z+1.2||Math.abs(camera.rotation.y)>.12){
+       for(let offset=-4;offset<=4;offset++){
+         const worldX=x+offset*15.42
+         bounds.min.set(worldX-.86,-2.35,z-.49)
+         bounds.max.set(worldX+.86,2.35,z+.49)
+         if(!frustum.intersectsBox(bounds)&&Math.abs(worldX-camera.position.x)>2.6)continue
+         if(!copies[used]){
+           const model=clone(copies[0].model),mixer=new T.AnimationMixer(model)
+           mixer.clipAction(walk).play()
+           scene.add(model);copies.push({model,mixer})
+         }
+         const {model,mixer}=copies[used++]
+         model.visible=true;model.position.set(worldX,-floor*size,z)
+         mixer.setTime(cycle)
+       }
+     }
+     for(let i=used;i<copies.length;i++)copies[i].model.visible=false
+   }
+ }
+ function advance(t,p,playing,pace){
  let crushed=false
  for(const a of actors){
- const {model,mixer,feet,z,sign,size,rate,start,phase,poses}=a
+ const {feet,z,sign,size,rate,start,phase,poses}=a
  const speed=a.speed*pace
- const x=sign*((start+t*speed+5.14)%10.28-5.14)
+ const x=sign*((start+t*speed+7.71)%15.42-7.71)
  const near=Math.hypot(p.x-x,p.z-z)
- model.visible=z<p.z+.84&&Math.abs(x-p.x)<Math.max(2,1.76*(p.z-z)+.65)
- if(!model.visible){for(let f of feet){f.contact.visible=f.warning.visible=false;f.wasDown=false}continue}
- const cycle=(phase+t*rate*pace)%1,frame=Math.floor(cycle*100),samples=poses[frame]
- const floor=Math.min(samples[0][1],samples[1][1])
- model.position.set(x,-floor*size,z)
- if(near<2.3||Math.abs(mixer.time-cycle)>.033)mixer.setTime(cycle)
+ const cycle=(phase+t*rate*pace)%1,frame=Math.floor(cycle*100),alpha=cycle*100-frame
+ const samples=poses[frame],next=poses[(frame+1)%100]
+ a.x=x;a.cycle=cycle
+ const blend=(k,n)=>T.MathUtils.lerp(samples[k][n],next[k][n],alpha)
+ const floor=a.floor=Math.min(blend(0,1),blend(1,1))
+ if(near>3.2){for(const f of feet){f.contact.visible=f.warning.visible=f.wasDown=false}continue}
  for(let k=0;k<2;k++){
- const [dx,y,dz,w,l]=samples[k],f=feet[k]
+ const dx=blend(k,0),y=blend(k,1),dz=blend(k,2),w=blend(k,3),l=blend(k,4),f=feet[k]
  const px=x+sign*dz*size,pz=z-sign*dx*size,h=(y-floor)*size
  const dist=Math.hypot(px-p.x,pz-p.z)
  f.contact.visible=near<2.7;f.contact.position.set(px,.0007,pz)
- f.contact.material.opacity=.76*Math.exp(-h*27)
+ f.contact.material.opacity=.76*Math.exp(-h*27)*(1-T.MathUtils.smoothstep(near,2,2.7))
  const down=h<.014
  if(down&&!f.wasDown&&near<1.4){
  if(playing&&dist>.155&&dist<.22)fx.dodge()
@@ -96,9 +120,10 @@ export function crowd(scene,cast,bytes,shadow,fx){
  f.warning.visible=playing&&until<.47&&Math.abs(tx-p.x)<.48&&Math.abs(tz-p.z)<.65
  if(f.warning.visible){f.warning.position.set(tx,.001,tz);f.warning.material.opacity=.96-until*1.48}
  const lateral=Math.abs(px-p.x),longitudinal=Math.abs(pz-p.z)
- if(playing&&down&&lateral<l*size*.46+.008&&longitudinal<w*size*.385+.009&&Math.hypot(Math.max(lateral-.088,0),longitudinal)<.067)crushed=true
+ if(playing&&down&&p.y<.013&&lateral<l*size*.46+.008&&longitudinal<w*size*.385+.009&&Math.hypot(Math.max(lateral-.088,0),longitudinal)<.067)crushed={sign,x:px,z:pz}
  }
  }
  return crushed
  }
+ return {advance,present}
 }

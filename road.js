@@ -6,7 +6,7 @@ export function street(scene,images,reflection){
  map.colorSpace=T.SRGBColorSpace
  for(let a of [map,norm,arm]){a.wrapS=a.wrapT=T.RepeatWrapping;a.anisotropy=16;a.repeat.set(61,61)}
  const base=new T.MeshStandardMaterial({map,normalMap:norm,normalScale:new T.Vector2(1.19,1.19),roughnessMap:arm,roughness:.74})
- const rings=Array.from({length:10},()=>new T.Vector4(0,0,-50,0))
+ const rings=Array.from({length:20},()=>new T.Vector4(0,0,-50,0))
  let slot=0
  const clock={value:0},res={value:new T.Vector2()}
  base.onBeforeCompile=s=>{
@@ -15,7 +15,7 @@ export function street(scene,images,reflection){
  s.fragmentShader=`
  varying vec3 streetPos;
  uniform sampler2D atlas,mirrorMap;
- uniform vec4 pools[9],rings[10];
+ uniform vec4 pools[9],rings[20];
  uniform float elapsed;
  uniform vec2 res;
  `+s.fragmentShader.replace('#include <map_fragment>',`
@@ -31,8 +31,8 @@ export function street(scene,images,reflection){
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.54,.45)*(.52+grit*2.),white*weather);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.43,.045),yellow*weather);
  diffuseColor.rgb*=mix(vec3(.38,.52,.68),baked*1.11,.77);
- float edge=9.;
- for(int i=0;i<9;i++){vec4 pool=pools[i];edge=min(edge,length((pt-pool.xy)/pool.zw));}
+ float edge=9.;vec4 basin=pools[0];
+ for(int i=0;i<9;i++){vec4 pool=pools[i];float e=length((pt-pool.xy)/pool.zw);if(e<edge){edge=e;basin=pool;}}
  edge+=.042*sin(pt.x*61.+sin(pt.y*48.))+.064*cos(pt.y*39.+sin(pt.x*50.))+.34*(grit-.16);
  float wet=1.-smoothstep(.94,1.035,edge);
  diffuseColor.rgb*=.65+.32*smoothstep(1.,1.6,edge);
@@ -41,26 +41,52 @@ export function street(scene,images,reflection){
  roughnessFactor=mix(max(.31,roughnessFactor),.18,wet);
  `).replace('#include <normal_fragment_maps>',`
  #include <normal_fragment_maps>
- normal=normalize(mix(normal,nonPerturbedNormal,.964*wet));
+ // The two footfalls in each impulse share phase. Sum signed surface
+ // gradients before lighting, so crests can reinforce or cancel.
+ vec2 slope=vec2(0.);
+ float footprint=max(length(dFdx(pt)),length(dFdy(pt)));
+ if(wet>.001){
+   vec2 flow=vec2(sin(pt.y*76.+pt.x*26.),cos(pt.x*58.-pt.y*31.));
+   slope=.003*flow;
+   for(int j=0;j<20;j++){
+     vec4 wave=rings[j];float age=elapsed-wave.z;
+     if(age>=0.&&age<1.2&&length((wave.xy-basin.xy)/basin.zw)<1.14){
+       vec2 delta=pt-wave.xy;
+       float r=length(delta);
+       float radius=age*wave.w;
+       if(r>radius+.054)continue;
+       vec2 dir=delta/max(.0002,r);
+       float dist=r*(1.+.057*dot(dir,flow)+.032*sin(dot(pt,vec2(99.,62.))));
+       float front=dist-radius;
+       float spread=.018+radius*.22;
+       float u=(front+spread*.42)/spread;
+       float k=wave.w>.3?251.:396.;
+       float phase=k*front-1.3*u*u;
+       float envelope=exp(-u*u*1.54-age*1.9)*(1.-smoothstep(.68,1.2,age));
+       float amp=envelope*(1.-smoothstep(1.25,3.14,k*footprint));
+       slope+=dir*amp*(.108*cos(phase)+.037*cos(phase*1.57-age*5.));
+     }
+   }
+   slope*=1.-smoothstep(.76,1.05,edge);
+ }
+ vec3 surface=normalize(mat3(viewMatrix)*vec3(-slope.x,1.,-slope.y));
+ normal=normalize(mix(normal,surface,.977*wet));
  `).replace('#include <opaque_fragment>',`
  if(wet>.001){
- vec2 distortion=vec2(sin(pt.y*170.+elapsed*2.+sin(pt.x*84.)),cos(pt.x*130.+elapsed))* .00064;
- float glint=0.;
- for(int j=0;j<10;j++){
- vec4 wave=rings[j];float age=elapsed-wave.z;
- if(age<.85){
- vec2 delta=pt-wave.xy;
- float t=length(delta)-age*wave.w;
- float height=sin(t*300.)*exp(-abs(t)*54.)*(1.-age/.85);
- distortion+=delta/(length(delta)+.0001)*height*.031;glint+=max(height,0.);
- }}
+ vec2 distortion=vec2(slope.x,-slope.y)*.31;
+ float glint=pow(min(1.,length(slope)*8.),2.);
  vec2 uv=gl_FragCoord.xy/res;
  vec3 reflected=texture2D(mirrorMap,vec2(uv.x,1.-uv.y)+distortion).rgb;
  float fresnel=pow(1.-normalize(cameraPosition-streetPos).y,3.);
- outgoingLight=mix(outgoingLight,outgoingLight*.24+reflected*(.23+.68*fresnel)+vec3(glint*.26),wet);
+ outgoingLight=mix(outgoingLight,outgoingLight*.24+reflected*(.23+.68*fresnel)+vec3(.23,.32,.4)*glint,wet);
  }
  #include <opaque_fragment>`)
  }
  const plane=new T.Mesh(new T.PlaneGeometry(60,60),base);plane.rotation.x=-Math.PI/2;plane.receiveShadow=true;scene.add(plane)
- return {plane,update(t,w,h){clock.value=t;res.value.set(w,h)},splash(x,z,t,big){rings[slot++%10].set(x,z,t,big?.42:.19)}}
+ return {plane,update(t,w,h){clock.value=t;res.value.set(w,h)},splash(x,z,t,big,angle){
+   const width=big?.048:.013
+   for(const side of [-1,1]){
+     rings[slot++%rings.length].set(x+side*width*Math.cos(angle),z-side*width*Math.sin(angle),t,big?.43:.236)
+   }
+ }}
 }

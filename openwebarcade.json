@@ -7,6 +7,6 @@
  "engine":"three-js","genre":"arcade","license":"mit",
  "source_url":"https://github.com/marginsystems/cockroach-simulator",
  "license_url":"https://github.com/marginsystems/cockroach-simulator/blob/main/LICENSE",
- "controls":"WASD or arrows to move, Space to dash, C to change camera, Escape to pause, Enter to start or retry, M for sound. On touchscreens use the stick and Dash.",
+ "controls":"WASD or arrows to move, Space to dash, J to jump, C to change camera, Escape to pause, Enter to start or retry, M for sound. On touchscreens use the stick, Jump and Dash.",
  "cover":"cover.jpg","rights_confirmed":true,"policy_confirmed":true
 }

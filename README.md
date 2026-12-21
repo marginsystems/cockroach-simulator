@@ -8,7 +8,7 @@ Cross a London street after the rain as a brown cockroach. Slip between shoes an
 
 ## Controls
 
-Move with WASD, arrow keys or the touch stick. Press Space to dash, C to cycle the chase, ground and overhead views, Escape to pause and Enter to start or retry. M enables sound. The game starts silent and creates its audio context only on request.
+Move with WASD, arrow keys or the touch stick. Press Space to dash, J to jump, C to cycle the chase, ground and overhead views, Escape to pause and Enter to start or retry. M enables sound. The game starts silent and creates its audio context only on request.
 
 ## Build
 
@@ -20,7 +20,7 @@ The renderer uses the display's pixel ratio, four-sample MSAA, a depth-aware len
 
 To rebake, download [Urban Street 04](https://polyhaven.com/a/urban_street_04) in 4K HDR as blender/street.hdr. Run blender/bake.py in Blender's scripting workspace. The script creates a new scene and writes the float map beside the script. Run blender/encode.py with NumPy and OpenCV after the bake finishes to update public/light.jpg.
 
-Run `node measure.mjs` to resample each civilian's two shoes at 100 phases of the walk. The collision test uses the resulting sole heights and bounds in soles.json. The pedestrian speed follows the stride length.
+Run `node measure.mjs` to resample both feet on both civilian rigs in each of the eight shoe styles at 100 phases of the walk. The collision test uses the resulting sole heights and bounds in soles.json. The pedestrian speed follows the stride length.
 
 The MIT license applies to original code. See [credits](public/credits.txt) for asset licenses and attribution.
 
@@ -30,4 +30,4 @@ After the street bake finishes, run blender/probes.py in the same Blender scene.
 
 public/crossing.bin contains two contiguous 33 × 9 × 33 RGBA8 volumes with X fastest. The first maps incident direction from [-1, 1] to RGB and stores half the amplitude in alpha. The second stores half the directional RGB radiance and the mean ambient term. Grid origin is (-2, 0.015, -7.5) metres, with steps (0.125, 0.25, 0.25) along the game axes. probes.js uses trilinear interpolation at the shaded point in both the main and reflected views.
 
-The source JPEGs are in scans/. Vite splits them into individually retryable parts for distribution. The browser reassembles the original files before decoding. Run `npm run build && node --test check.test.js` to check the field and verify byte equality for all four images.
+The source JPEGs are in scans/. Vite packs the scans and scene assets into independently retryable 192 KiB pieces, using gzip where it reduces size. The browser reassembles the original files before decoding. Network reads start alongside the renderer download and the timeout resets on every received block. Run `npm run build && node --test check.test.js` to check the field and verify byte equality for all packed assets and planted-foot stability.

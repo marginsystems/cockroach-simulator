@@ -1,10 +1,12 @@
 # Cockroach Simulator
 
-**[Play in your browser](https://cockroach-simulator.openwebarcade.com/)** · [How it works](docs/engineering.md) · [Run locally](#run-locally) · [Credits](public/credits.txt)
+**[Play in your browser](https://cockroach-simulator.openwebarcade.com/)** · [Open Web Arcade listing](https://openwebarcade.com/games/cockroach-simulator) · [How it works](docs/engineering.md) · [Run locally](#run-locally) · [Credits](public/credits.txt)
 
 Six legs. Nine lanes of shoes. One fallen apple.
 
 Cockroach Simulator is an open-source, third-person browser game built with **Three.js** and WebGL 2. A London street after rain looks different when the camera is a few centimetres above the asphalt. A puddle slows you down. A single footstep can end the run.
+
+Open Web Arcade also lists other [open-source Three.js games](https://openwebarcade.com/engine/three-js).
 
 <p align="center">
   <a href="https://cockroach-simulator.openwebarcade.com/"><img src="docs/crossing.gif" alt="A brown cockroach waits for a red shoe, dodges boots, jumps and reaches the apple in 14.93 seconds"></a><br>

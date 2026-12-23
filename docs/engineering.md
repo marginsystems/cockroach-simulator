@@ -49,11 +49,28 @@ The final pass reconstructs distance from depth, keeps focus near the cockroach 
 
 [vite.config.js](../vite.config.js) splits scene files into pieces of at most 2 MiB and uses gzip when it saves more than 4%. [scans.js](../scans.js) starts twelve download workers alongside the renderer import, interleaves the files and retries stalled pieces. Each received block resets the inactivity timer. A failed or silent renderer import gets one fresh URL after at most 12 seconds. Only the winning module initializes WebGL. On failure the loader cancels pending downloads, releases temporary URLs and keeps Reload visible. The loader reassembles each file, decompresses it when needed, checks its length and releases temporary object URLs after loading. The [build tests](../check.test.js) compare reconstructed files byte for byte with the sources.
 
+## Phones and tablets
+
+A browser on a phone closes the page when it takes too much graphics memory, and the full street takes over a gigabyte. [phone.js](../phone.js) therefore holds two sets of settings and picks one with `(pointer: coarse)`. `?phone=1` in the address shows the phone's version on a computer and `?phone=0` shows the full one on a phone. A computer downloads none of the phone copies and draws the full pictures at full size.
+
+| | Computer | Phone |
+| --- | --- | --- |
+| Pictures | WebP at full size, unpacked on the graphics card | KTX2 copies, packed on the graphics card at 4 or 8 bits a pixel |
+| Pixel ratio | The display's own | At most 1.5 |
+| Smoothing | 4× MSAA | 2× MSAA, none on the canvas |
+| Puddle mirror | Full size | Half size |
+| Shadow map | 2048 | 1024 |
+| Backdrop | A cube made by three.js | The wide picture itself |
+
+[phone-pictures.js](../phone-pictures.js) holds what only phones use. Three workers unpack one picture each. Every picture goes to the graphics card before the first frame and its copy in memory is dropped, so a graphics reset reloads the page.
+
 ## Rebuilding generated data
 
 ### Pictures and models
 
 Pictures ship as WebP at full size, and model geometry is packed without changing a value, so the soles still meet the ground exactly as measured. After adding or replacing a model or a photo, run [tools/squeeze.mjs](../tools/squeeze.mjs) on it. It prints how close each picture stays to its source.
+
+Then run [tools/phone.mjs](../tools/phone.mjs) with its name to make the copy for phones in `public/phone/`. It replaces the pictures and copies the shapes byte for byte. The build tests compare them.
 
 Run the build and tests in the [README](../README.md#run-locally) after changing any generated data. Keep the source change and its generated outputs together.
 

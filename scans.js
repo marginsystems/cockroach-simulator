@@ -33,7 +33,8 @@ async function fetchPiece([name,length],signal) {
 
 async function download(urls,signal,report){
  const files=__FILES__,jobs=[]
- for(const [name,file] of Object.entries(files)){
+ for(const name of needs(Object.keys(files),look.phone)){
+   const file=files[name]
    file.data=[]
    file.parts.forEach((part,i)=>jobs.push({file,name,part,i}))
  }
@@ -64,11 +65,14 @@ async function download(urls,signal,report){
 }
 
 import './style.css'
+import {LOOKS,isPhone,needs} from './phone.js'
 import rendererURL from 'virtual:renderer-url'
 import {deadline,launch,renderer} from './startup.js'
 
 const label=document.querySelector('#label')
+const look=LOOKS[isPhone(location.search,matchMedia('(pointer:coarse)').matches)?'phone':'full']
 launch({
+ look,
  canvas:document.querySelector('#world'),
  download,
  game:signal=>renderer(rendererURL,signal),

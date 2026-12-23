@@ -243,3 +243,44 @@ test('ordinary walkers vary pace through successive strides without freezing',()
    assert.ok(Math.max(...rates)-Math.min(...rates)>.08)
  }
 })
+
+import {LOOKS,isPhone,needs} from './phone.js'
+
+const glb=path=>{
+ const file=readFileSync(path),end=20+file.readUInt32LE(12)
+ return [JSON.parse(file.toString('utf8',20,end)),file.subarray(end+8)]
+}
+
+test('a computer keeps the full street and a phone downloads only its own copies',()=>{
+ const names=Object.keys(JSON.parse(readFileSync('dist/manifest.json')))
+ const full=needs(names,false),phone=needs(names,true)
+ assert.deepEqual(full,names.filter(n=>!n.startsWith('phone/')))
+ for(const big of ['scans/Diffuse.webp','scans/nor_gl.webp','scans/arm.webp','scans/london.webp','light.webp','footwear.glb','civilians.glb','roach.glb','chips.glb']){
+   assert.ok(full.includes(big)&&!phone.includes(big))
+ }
+ assert.ok(!phone.some(n=>/\.(webp|jpg)$/.test(n)))
+ for(const shared of ['can_rusted.bin','walk.bin','rush.bin','crossing.bin','sky.hdr'])assert.ok(full.includes(shared)&&phone.includes(shared))
+ // Everything a phone's props name is among the files it downloads.
+ for(const name of phone.filter(n=>n.endsWith('.gltf'))){
+   const g=JSON.parse(readFileSync('public/'+name))
+   for(const {uri} of [...g.images,...g.buffers])assert.ok(phone.includes(uri),uri)
+ }
+ assert.deepEqual([isPhone('',true),isPhone('',false),isPhone('?phone=1',false),isPhone('?phone=0',true)],[true,false,true,false])
+ assert.deepEqual(LOOKS.full,{phone:false,dpr:Infinity,samples:4,mirror:1,shadow:2048,context:{alpha:false,powerPreference:'high-performance'}})
+})
+
+test('a phone gets the same shapes, byte for byte, with packed pictures',()=>{
+ for(const name of ['footwear','civilians','roach','chips']){
+   const [a,full]=glb('public/'+name+'.glb'),[b,small]=glb('public/phone/'+name+'.glb')
+   for(const key of ['accessors','meshes','nodes','skins','animations'])assert.deepEqual(b[key],a[key])
+   const pictures=new Set(b.images.map(i=>i.bufferView))
+   for(const [i,view] of a.bufferViews.entries()){
+     const [from,to]=[[view,full],[b.bufferViews[i],small]].map(([v,bin])=>{
+       const {byteOffset=0,byteLength}=v.extensions?.EXT_meshopt_compression??v
+       return bin.subarray(byteOffset,byteOffset+byteLength)
+     })
+     if(pictures.has(i))assert.equal(to.toString('latin1',1,7),'KTX 20')
+     else assert.ok(from.equals(to))
+   }
+ }
+})

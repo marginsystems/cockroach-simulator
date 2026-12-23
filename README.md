@@ -31,6 +31,8 @@ The crowd gets faster after each crossing. The game keeps a separate best time f
 
 On a touchscreen, steer with the left stick and tap **Jump** or **Dash**. Use the on-screen buttons to pause or enable sound. The game starts muted.
 
+Phones and tablets load [a lighter copy of the street](docs/engineering.md#phones-and-tablets), because their browsers close a page that needs too much graphics memory.
+
 ## Run locally
 
 Use Node.js 22.12 or newer and a browser with WebGL 2 and floating-point render targets. The repository includes the baked lighting, animation data and scene assets. You only need Blender to change the lighting bake.

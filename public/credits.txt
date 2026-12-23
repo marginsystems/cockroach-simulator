@@ -6,6 +6,8 @@ https://sketchfab.com/3d-models/cead55b8aa8643d48d67240bad028592
 Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
 Scaled, recolored and animated at variable speed in the game.
 
+Phones unpack their pictures with the Basis Universal transcoder, Copyright Binomial LLC, Apache License 2.0. https://github.com/BinomialLLC/basis_universal https://www.apache.org/licenses/LICENSE-2.0
+
 Pedestrian assets adapted from Coastline https://github.com/marginsystems/coastline
 The civilian cast uses MakeHuman MPFB and MakeHuman system assets, Quaternius Universal Base Characters and Universal Animation Library 2 Standard, CC0.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html

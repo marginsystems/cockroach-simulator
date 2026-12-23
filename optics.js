@@ -1,5 +1,5 @@
 import * as T from 'three'
-export function optics(canvas,scene,camera){
+export function optics(canvas,scene,camera,look){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false})
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -7,8 +7,8 @@ export function optics(canvas,scene,camera){
  const gl=renderer.getContext()
  const supports4x=[gl.RGBA16F,gl.DEPTH_COMPONENT24].every(format=>
    gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES).includes(4))
- const samples=supports4x?4:0
- const scale=supports4x?1:2
+ const samples=supports4x?look.samples:0
+ const scale=supports4x||look.phone?1:2
  const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
  scene.matrixWorldAutoUpdate=false
  reflection.resolveDepthBuffer=false
@@ -49,9 +49,10 @@ export function optics(canvas,scene,camera){
  }`})
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),grade))
  function resize(){
- let w=Math.round(innerWidth*devicePixelRatio),h=Math.round(innerHeight*devicePixelRatio)
+ const ratio=Math.min(devicePixelRatio,look.dpr)
+ let w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
  renderer.setSize(w,h,false);target.setSize(w*scale,h*scale)
- reflection.setSize(w*scale,h*scale)
+ reflection.setSize(Math.ceil(w*scale*look.mirror),Math.ceil(h*scale*look.mirror))
  uniforms.pixel.value.set(1/w,1/h);camera.aspect=w/h;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)

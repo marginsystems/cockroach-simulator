@@ -1,8 +1,10 @@
+import {LOOKS} from './phone.js'
+
 // Use the actual game canvas. Three reuses the context with the same
 // attributes when it creates the renderer. Avoid fetching the scene if
 // the browser cannot provide WebGL, even after a brief recovery interval.
-export async function requireGraphics(canvas){
- const get=()=>canvas.getContext('webgl2',{alpha:false,powerPreference:'high-performance'})
+export async function requireGraphics(canvas,look){
+ const get=()=>canvas.getContext('webgl2',look.context)
  let gl=get()
  if(!gl||gl.isContextLost()){
    await new Promise(resolve=>setTimeout(resolve,750))
@@ -33,19 +35,19 @@ export async function deadline(work,ms,stage){
  }finally{clearTimeout(timer)}
 }
 
-export async function launch({canvas,download,game,report,failed}){
+export async function launch({canvas,download,game,report,failed,look=LOOKS.full}){
  const controller=new AbortController()
  const {signal}=controller
  const urls=new Map()
  try{
-   if(canvas)await requireGraphics(canvas)
+   if(canvas)await requireGraphics(canvas,look)
    const [,module]=await Promise.all([
      download(urls,signal,message=>{if(!signal.aborted)report(message)}),
      game(signal)
    ])
    report('Preparing street')
    const resolve=name=>urls.get(name.replace(/^\.\//,''))??name
-   await deadline(module.load(resolve,signal),30000,'Street preparation')
+   await deadline(module.load(resolve,signal,look),30000,'Street preparation')
  }catch(error){
    controller.abort()
    failed(error)

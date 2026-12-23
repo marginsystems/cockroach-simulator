@@ -1,12 +1,12 @@
 @import '@fontsource/fraunces/latin-800.css';
 @import '@fontsource/barlow/latin-700.css';
 @import '@fontsource/barlow/latin-500.css';
-*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 :root{--gold:#e7c27a;--pad:clamp(24px,6.4vw,138px);color:#fff9e9;font:500 16px Barlow,sans-serif}
 body{margin:0;overflow:hidden;background:#171815;touch-action:none}
 canvas,#shade{position:fixed;inset:0;width:100%;height:100%}
 #shade{background:linear-gradient(90deg,#0c1512f5,rgba(12,21,15,.73) 28%,transparent 69%),linear-gradient(0deg,#080908a8,transparent 26%);pointer-events:none}
-main{position:absolute;top:49%;left:var(--pad);transform:translateY(-50%)}
+main{position:absolute;top:49%;left:max(var(--pad),env(safe-area-inset-left));transform:translateY(-50%)}
 #tag,footer,footer span,header,button,#track,#charge{display:flex;align-items:center}
 #tag,#record,#charge,#alert{font-weight:700;letter-spacing:.17em;font-size:clamp(11px,1vw,18px)}
 #tag{gap:14px;color:var(--gold)}
@@ -22,7 +22,7 @@ button:focus-visible{outline:3px solid white;outline-offset:4px}
 #play svg{width:1.08em;height:1.08em}
 #play:disabled{cursor:wait}
 svg{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-header{position:absolute;top:4vh;right:3vw;gap:10px;z-index:3}
+header{position:absolute;top:max(4vh,env(safe-area-inset-top));right:max(3vw,env(safe-area-inset-right));gap:10px;z-index:3}
 header button,#jump,#boost{border:1px solid #ffffff1f;background:#12151380;backdrop-filter:blur(10px);border-radius:10px;width:46px;height:46px}
 header button:hover{background:#080808cc}
 footer{position:absolute;bottom:6vh;left:var(--pad);gap:2em;font-size:clamp(13px,1vw,18px)}
@@ -35,7 +35,7 @@ footer span{gap:.7em}kbd{font:700 .84em Barlow;letter-spacing:.08em;border:1px s
 #charge .meter{width:86px}#alert{top:16%;color:#fff1ce;font-size:clamp(12px,1.3vw,19px)}#marker{font-size:21px;color:var(--gold);-webkit-text-stroke:1px #632f07}
 #stick,#jump,#boost{display:none}
 [hidden]{display:none!important}
-@media(pointer:coarse){footer{display:none}#stick,#jump,#boost{position:absolute;display:grid;place-items:center;bottom:10%;width:90px;height:90px}#stick{left:6%;border-radius:50%;border:1px solid #ffffff1f;background:#1114}#stick i{width:36px;height:36px;background:#fffd;border-radius:50%}#jump{right:7%;bottom:calc(10% + 102px);width:72px;height:72px}#jump,#boost{border-radius:16px}#boost{right:6%;background:var(--gold);color:#141414}}
+@media(pointer:coarse){footer{display:none}#stick,#jump,#boost{position:absolute;display:grid;place-items:center;bottom:10%;width:90px;height:90px}#stick{left:max(6%,env(safe-area-inset-left));border-radius:50%;border:1px solid #ffffff1f;background:#1114}#stick i{width:36px;height:36px;background:#fffd;border-radius:50%}#jump{right:max(7%,env(safe-area-inset-right));bottom:calc(10% + 102px);width:72px;height:72px}#jump,#boost{border-radius:16px}#boost{right:max(6%,env(safe-area-inset-right));background:var(--gold);color:#141414}}
 @media(max-aspect-ratio:1/1){h1{font-size:15.5vw}p{max-width:88vw}main{top:35%}#shade{background:linear-gradient(#070907cf,transparent 85%)}#track{left:48px;transform:none;font-size:13px;gap:8px}#track .meter{width:16vw}footer{flex-wrap:wrap;gap:12px}}
 @media(max-height:530px){#tag,#record,footer{display:none}p{margin-bottom:12px;font-size:14px}}
 /* The phone play box, about 366 by 229: one row at the top, thumbs at the bottom, nothing on top of anything. */

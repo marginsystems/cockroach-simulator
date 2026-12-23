@@ -51,7 +51,7 @@ async function download(urls,signal,report){
      report(received===total?'Finishing downloads':'Loading '+Math.floor(received*100/total)+'%')
      file.remaining=(file.remaining??file.parts.length)-1
      if(file.remaining)continue
-     const type=name.endsWith('.jpg')?'image/jpeg':'application/octet-stream'
+     const type=({webp:'image/webp',jpg:'image/jpeg'})[name.split('.').pop()]??'application/octet-stream'
      let blob=new Blob(file.data,{type})
      file.data=null
      if(file.gzip)blob=await deadline(new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob(),15000,'Unpacking '+name)

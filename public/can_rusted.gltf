@@ -55,32 +55,44 @@
   "textures": [
     {
       "sampler": 0,
-      "source": 0
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
     },
     {
       "sampler": 0,
-      "source": 1
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
     },
     {
       "sampler": 0,
-      "source": 2
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 2
+        }
+      }
     }
   ],
   "images": [
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "can_rusted_nor_gl",
-      "uri": "textures/can_rusted_nor_gl_1k.jpg"
+      "uri": "textures/can_rusted_nor_gl_1k.webp"
     },
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "can_rusted_diff",
-      "uri": "textures/can_rusted_diff_1k.jpg"
+      "uri": "textures/can_rusted_diff_1k.webp"
     },
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "can_rusted_metal-can_rusted_rough",
-      "uri": "textures/can_rusted_arm_1k.jpg"
+      "uri": "textures/can_rusted_arm_1k.webp"
     }
   ],
   "accessors": [
@@ -168,5 +180,11 @@
       "byteLength": 97440,
       "uri": "can_rusted.bin"
     }
+  ],
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ],
+  "extensionsRequired": [
+    "EXT_texture_webp"
   ]
 }

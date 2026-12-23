@@ -55,32 +55,44 @@
   "textures": [
     {
       "sampler": 0,
-      "source": 0
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 0
+        }
+      }
     },
     {
       "sampler": 0,
-      "source": 1
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
     },
     {
       "sampler": 0,
-      "source": 2
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 2
+        }
+      }
     }
   ],
   "images": [
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "trashbag_nor_gl",
-      "uri": "textures/trashbag_nor_gl_1k.jpg"
+      "uri": "textures/trashbag_nor_gl_1k.webp"
     },
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "trashbag_diff",
-      "uri": "textures/trashbag_diff_1k.jpg"
+      "uri": "textures/trashbag_diff_1k.webp"
     },
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "trashbag_rough",
-      "uri": "textures/trashbag_arm_1k.jpg"
+      "uri": "textures/trashbag_arm_1k.webp"
     }
   ],
   "accessors": [
@@ -156,5 +168,11 @@
       "byteLength": 106316,
       "uri": "trashbag.bin"
     }
+  ],
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ],
+  "extensionsRequired": [
+    "EXT_texture_webp"
   ]
 }

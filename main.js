@@ -28,8 +28,8 @@ export async function load(asset,signal){
  const textures=new T.TextureLoader()
  const values=await Promise.all([
    loadProbes(asset('./crossing.bin')),
-   ...['Diffuse','nor_gl','arm'].map(k=>textures.loadAsync(asset('./scans/'+k+'.jpg'))),
-   textures.loadAsync(asset('./light.jpg')),textures.loadAsync(asset('./scans/london.jpg')),
+   ...['Diffuse','nor_gl','arm'].map(k=>textures.loadAsync(asset('./scans/'+k+'.webp'))),
+   textures.loadAsync(asset('./light.webp')),textures.loadAsync(asset('./scans/london.webp')),
    new HDRLoader().loadAsync(asset('./sky.hdr')),
    model('roach.glb'),model('civilians.glb'),model('footwear.glb'),
    fetch(asset('./walk.bin')).then(r=>{

@@ -51,6 +51,10 @@ The final pass reconstructs distance from depth, keeps focus near the cockroach 
 
 ## Rebuilding generated data
 
+### Pictures and models
+
+Pictures ship as WebP at full size, and model geometry is packed without changing a value, so the soles still meet the ground exactly as measured. After adding or replacing a model or a photo, run [tools/squeeze.mjs](../tools/squeeze.mjs) on it. It prints how close each picture stays to its source.
+
 Run the build and tests in the [README](../README.md#run-locally) after changing any generated data. Keep the source change and its generated outputs together.
 
 ### Walk or shoe changes
@@ -62,7 +66,7 @@ Run `node measure.mjs` from the repository root after changing either rig, the w
 1. Download the 4K HDR of [Urban Street 04](https://polyhaven.com/a/urban_street_04) to `blender/street.hdr`. Update the proxy geometry and lights in the bake script to match the scene.
 2. In Blender’s Scripting workspace, open and run [bake.py](../blender/bake.py) from disk. The original bake used Blender 4.4.3. Wait for the new `blender/light.raw` and `blender/irradiance.exr`. If the bake fails, inspect `blender/bake.error`.
 3. Keep the generated crossing scene active and run [probes.py](../blender/probes.py) in Blender. This updates `public/crossing.bin`.
-4. In a Python environment with NumPy and OpenCV installed, run `python3 blender/encode.py` from the repository root. This converts the float atlas to `public/light.jpg`.
+4. In a Python environment with NumPy and OpenCV installed, run `python3 blender/encode.py` from the repository root. This converts the float atlas to `public/light.webp`.
 5. Rebuild and test. Inspect the lit and shaded sections of the crossing and their reflections while moving. Start the playtest muted. Confirm that thin antennae and bright reflected edges remain stable at the intended display resolution.
 
 When sound is enabled, a second loop adds indistinct crowd chatter. Six stereo conversations pass from side to side with a randomized gap between exchanges. Getting stepped on or reaching the apple fades the current pair and cues a reaction. A nine-second cooldown prevents repeated jokes on quick retries. Audio files load independently after the first sound toggle.

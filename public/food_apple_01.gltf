@@ -59,11 +59,19 @@
     },
     {
       "sampler": 0,
-      "source": 1
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 1
+        }
+      }
     },
     {
       "sampler": 0,
-      "source": 2
+      "extensions": {
+        "EXT_texture_webp": {
+          "source": 2
+        }
+      }
     }
   ],
   "images": [
@@ -73,14 +81,14 @@
       "uri": "textures/food_apple_01_nor_gl_1k.jpg"
     },
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "food_apple_01_diff",
-      "uri": "textures/food_apple_01_diff_1k.jpg"
+      "uri": "textures/food_apple_01_diff_1k.webp"
     },
     {
-      "mimeType": "image/jpeg",
+      "mimeType": "image/webp",
       "name": "food_apple_01_rough",
-      "uri": "textures/food_apple_01_rough_1k.jpg"
+      "uri": "textures/food_apple_01_rough_1k.webp"
     }
   ],
   "accessors": [
@@ -152,5 +160,11 @@
       "byteLength": 170680,
       "uri": "food_apple_01.bin"
     }
+  ],
+  "extensionsUsed": [
+    "EXT_texture_webp"
+  ],
+  "extensionsRequired": [
+    "EXT_texture_webp"
   ]
 }

@@ -6,7 +6,7 @@ import fs from 'fs'
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:256,height:256})
 import {groundedWalk,prepare} from './walk.js'
 const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(fs.readFileSync('public/civilians.glb').buffer,'')
-const {scene:scans}=await new GLTFLoader().parseAsync(fs.readFileSync('public/footwear.glb').buffer,'')
+const {scene:scans}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(fs.readFileSync('public/footwear.glb').buffer,'')
 let data={}
 for(let sex of ['man','woman','runner','yield']){
  const running=sex==='runner'

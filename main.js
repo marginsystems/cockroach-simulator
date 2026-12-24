@@ -102,7 +102,8 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const title=([white,gold])=>white+'<em>'+gold+'</em>'
  function screen(next){
  state=next;const playing=state==='play'
- for(const q of ['main','footer','#shade'])$(q).hidden=playing
+ for(const q of ['main','footer','#shade','#maker'])$(q).hidden=playing
+ $('#maker').inert=playing
  $('#hud').hidden=$('#pause').hidden=!playing
  if(playing)return
  letGo()
@@ -154,6 +155,8 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  $('#boost').onpointerdown=dash
  $('#play').onclick=()=>begin()
  $('#again').onclick=()=>begin(true)
+ $('#maker').onclick=e=>{if(window.OWA?.open){e.preventDefault();OWA.open(e.currentTarget.href)}}
+ $('#maker').onkeydown=e=>{if(e.code==='Enter')e.stopPropagation()}
  // A click with a pointer leaves no button focused, or the next key would light it up in the middle of a run.
  addEventListener('click',e=>{if(e.detail)document.activeElement?.blur()})
  addEventListener('keydown',e=>{

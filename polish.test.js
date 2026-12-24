@@ -101,3 +101,11 @@ test('mirror clipping includes distorted samples even during camera roll',()=>{
    if(q.y<0)assert.ok((.5-j/20-.31*.293)*1692>=mirror.scissor.y)
  }
 })
+
+test('the start screen says who built the game, and a run hides it',()=>{
+ const maker=readFileSync('index.html','utf8').match(/<a id="maker"[^>]*>.*?<\/a>/)?.[0]
+ assert.ok(maker)
+ assert.match(maker,/href="https:\/\/mergestorm\.ai\//)
+ assert.equal(maker.replace(/<[^>]*>/g,''),'Built by Mergestorm')
+ assert.match(readFileSync('main.js','utf8'),/for\(const q of \[[^\]]*'#maker'[^\]]*\]\)\$\(q\)\.hidden=playing/)
+})

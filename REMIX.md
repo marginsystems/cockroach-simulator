@@ -158,4 +158,4 @@ For dogs, robots or dinosaurs keep the steps and change the shapes in `cat.js`. 
 
 ## Credit
 
-`LICENSE` and every copyright line stay as they are. `public/credits.txt` stays in the build: the cockroach, the walk and the shoes are free to use only with those names. Add your own name and the sources of anything new at the top of `public/credits.txt`, above the first line. An agent that knows no name leaves that to its person and says so.
+`LICENSE` and every copyright line stay as they are. `public/credits.txt` stays in the build: the cockroach, the walk and the shoes are free to use only with those names. The line "Built by Mergestorm" on the start screen (`#maker` in `index.html`) says who made the original game: please keep it and add your own name next to it. Add your own name and the sources of anything new at the top of `public/credits.txt`, above the first line. An agent that knows no name leaves that to its person and says so.

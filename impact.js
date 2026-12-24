@@ -8,6 +8,16 @@ export function pressure(x,z,hit){
  return 1-T.MathUtils.smoothstep(Math.hypot(dx,dz),.008,.034)
 }
 
+// Ease the shell out from under a sole that slides, the short way round and at most `reach` at a time.
+// It ends with its nose at the edge of the shoe.
+export function shove(p,hit,reach){
+ const dx=p.x-hit.x,dz=p.z-hit.z
+ const x=hit.length+.036-Math.abs(dx),z=hit.width+.036-Math.abs(dz)
+ if(x<=0||z<=0)return
+ if(z<x)p.z+=(dz<0?-1:1)*Math.min(z,reach)
+ else p.x+=(dx<0?-1:1)*Math.min(x,reach)
+}
+
 export function imprint(scene,bug){
  const skin=bug.getObjectByProperty('isSkinnedMesh',true)
  const geometry=skin.geometry.clone(),vertices=new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3)

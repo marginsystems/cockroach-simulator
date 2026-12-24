@@ -10,6 +10,7 @@ import {crowd,shadows} from './crowd.js'
 import {dress,waterFX} from './dressing.js'
 import {soundtrack} from './audio.js'
 import * as phone from './phone-pictures.js'
+import {squashed,progress,crossed} from './story.js'
 
 const $=selector=>document.querySelector(selector),V=T.Vector3,clamp=T.MathUtils.clamp
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.004,65)
@@ -82,14 +83,16 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const contact=shadow(.059,.09,.95)
  const rim=new T.PointLight(0xffdaae,.037,.35,2);scene.add(rim)
  let state='intro',t=0,elapsed=0,sim=0,shake=0,heading=Math.PI,bonus=-3,nearMisses=0,boost=0,cool=0,lastSplash=-1,wasWet=false,angle=0,mode=0,stage=1,record=0,stamp=0
- let vertical=0,impact=0,hitSide=1
+ let vertical=0,impact=0,hitSide=1,arrival=0,closest=0,cause=''
  const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
- const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91)
+ const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91),apple=new V(0,0,-6.91),from=new V(),nibble=new V()
  const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big,sign,width,roll){road.splash(x,z,t,big,big?Math.PI/2:heading,width);water.burst(x,z,big,sign,width,roll);if(roll)return;if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
  const walkers=crowd(scene,cast.scene,motion,shadow,fx,rush,footwear.scene)
  lightActors(scene,probes)
- const bestKey=()=>'roach-best-'+stage
- function readBest(){try{record=Number(localStorage.getItem(bestKey()))||0}catch{record=0}}
+ // Per crossing: the best time to the apple, and how close the best run came before the first win.
+ const read=key=>{try{return Number(localStorage.getItem(key+stage))||0}catch{return 0}}
+ const keep=(key,value)=>{try{localStorage.setItem(key+stage,String(value))}catch{}}
+ function readBest(){record=read('roach-best-');closest=read('roach-closest-')}
  readBest()
  // Pointer ids can be negative on an iPhone, so null means that no finger holds the stick.
  const pad=$('#stick')
@@ -100,20 +103,33 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  for(const q of ['main','footer','#shade'])$(q).hidden=playing
  $('#hud').hidden=$('#pause').hidden=!playing
  if(playing)return
- keys.clear();letGo()
+ letGo()
  const win=next==='won',dead=next==='dead'
  $('#location').textContent='CROSSING '+String(stage).padStart(2,'0')+'   /   '+elapsed.toFixed(2)+' S'
  $('#title').innerHTML=dead?'Squashed<em>underfoot</em>':win?'Made it<em>across</em>':'Taking<em>cover</em>'
- $('#story').textContent=dead?'You made it '+Math.max(0,-p.z).toFixed(2)+' m. Watch for orange marks before a foot lands.':win?'The apple is yours. The next crowd walks faster.':'Time stands still. Even the shoes.'
+ $('#story').textContent=dead?cause:win?crossed(elapsed,record):'Time stands still. Even the shoes.'
+ $('#way').hidden=!dead
+ if(dead){
+   const left=p.distanceTo(apple),mark=$('#way b')
+   $('#way i').style.transform='scaleX('+clamp(1-left/6.91,0,1)+')'
+   mark.hidden=!closest||!!record||left<closest
+   mark.style.left=clamp(100-closest/.0691,0,99)+'%'
+   $('#way span').textContent=progress(left,closest,record)
+   if(!closest||left<closest)keep('roach-closest-',closest=left)
+ }
+ if(win&&(!record||elapsed<record))keep('roach-best-',record=elapsed)
+ $('#again').hidden=!win
+ $('#again').textContent='Beat '+record.toFixed(2)+' s'
  $('#label').textContent=dead?'Try again':win?'Next crossing':'Resume'
  $('#record').textContent=(record?'BEST   '+record.toFixed(2)+' S     /     ':'')+nearMisses+' CLOSE CALL'+(nearMisses===1?'':'S')
  }
- function begin(){
- if(state==='play'||state==='impact')return
+ function begin(same){
+ if(['play','impact','arrive'].includes(state))return
  if(state!=='pause'){
  strike.reset()
- if(state==='won')stage++;bonus=-3;nearMisses=0
- readBest();p.set(0,0,0);velocity.set(0,0);wasWet=false;lastSplash=-1;boost=cool=elapsed=shake=vertical=impact=angle=0;heading=Math.PI;sim=stage*.57+.28
+ if(state==='won'&&!same)stage++
+ bonus=-3;nearMisses=0
+ readBest();p.set(0,0,0);velocity.set(0,0);wasWet=false;lastSplash=-1;boost=cool=elapsed=shake=vertical=impact=arrival=angle=0;heading=Math.PI;sim=stage*.57+.28
  $('#time').textContent='0.0 s'
  $('#dist').textContent='6.91 m'
  $('#alert').textContent=''
@@ -134,14 +150,17 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  function pause(){if(state==='play')screen('pause');else if(state==='pause')begin()}
  $('#pause').onclick=pause
  $('#boost').onpointerdown=dash
- $('#play').onclick=begin
+ $('#play').onclick=()=>begin()
+ $('#again').onclick=()=>begin(true)
+ // A click with a pointer leaves no button focused, or the next key would light it up in the middle of a run.
+ addEventListener('click',e=>{if(e.detail)document.activeElement?.blur()})
  addEventListener('keydown',e=>{
  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter'].includes(e.code))e.preventDefault()
  if(e.repeat)return
  if(e.code==='KeyM')sound.toggle()
  if(e.code==='KeyC')mode=(mode+1)%3
  if(e.code==='Escape'||e.code==='KeyP')pause()
- if(e.code==='Enter'||e.code==='Space'&&state!=='play')begin()
+ if(e.code==='Enter'||e.code==='Space'&&state!=='play')begin(e.target===$('#again'))
  else if(e.code==='Space')dash()
  else if(e.code==='KeyJ')jump()
  keys.add(e.code)
@@ -191,9 +210,25 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  wasWet=waterHere
  mixer.update(dt*velocity.length()*2.65)
  }else if(state==='intro'){heading=2.48+.07*Math.sin(t*.76);mixer.update(dt*.032)}
+ else if(state==='arrive'||state==='won'){
+ // The clock has stopped. Run the last few centimetres, up to the apple itself.
+ arrival+=dt
+ const near=T.MathUtils.smoothstep(arrival,0,.5),goal=Math.atan2(-p.x,-6.91-p.z)
+ p.lerpVectors(from,nibble,near)
+ heading+=Math.atan2(Math.sin(goal-heading),Math.cos(goal-heading))*(1-Math.exp(-dt*12))
+ velocity.multiplyScalar(Math.exp(-dt*9))
+ mixer.update(dt*(.032+1.2*(1-near)))
+ if(state==='arrive'&&arrival>.9)screen('won')
+ }
+ const {x,z}=p
  const hit=walkers.advance(sim,p,playing,1+Math.min(.75,(stage-1)*.12))
+ // A shoe that shoves the roach aside also takes the speed out of its stride.
+ const brake=Math.exp(-dt*60)
+ if((p.x-x)*velocity.x<0)velocity.x*=brake
+ if((p.z-z)*velocity.y<0)velocity.y*=brake
  water.tick(dt)
  if(playing&&hit){
+   cause=squashed(hit,{wet:wasWet,moving:velocity.length()>.15})
    state='impact';impact=0;hitSide=hit.sign;shake=.014
    boost=vertical=p.y=0;velocity.set(0,0)
    $('#hud').hidden=$('#pause').hidden=true
@@ -201,15 +236,16 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
    body.position.copy(p);body.rotation.set(0,heading,0)
    strike.stamp(hit,p)
  }
- else if(playing&&p.distanceTo(new V(0,0,-6.91))<.143){
- if(!record||elapsed<record){record=elapsed;try{localStorage.setItem(bestKey(),String(record))}catch{}}
- screen('won')
+ else if(playing&&p.distanceTo(apple)<.143){
+   state='arrive';boost=vertical=0;from.copy(p)
+   nibble.copy(p).setY(0).sub(apple).setLength(.09).add(apple)
+   $('#hud').hidden=$('#pause').hidden=true
  }
  }
  
  function render(){
  const intro=state==='intro',moving=state==='play'&&velocity.length()>.04
- sound.update(moving&&!p.y,state)
+ sound.update(moving&&!p.y,state==='arrive'?'won':state)
  const flat=T.MathUtils.smoothstep(impact,0,.114)
  const reveal=T.MathUtils.smoothstep(impact,.42,1.36)
  strike.animate(flat)
@@ -241,6 +277,10 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
    target.y+=.068*glance
    camera.fov+=9*glance
  }
+ // Make room for the panel: the apple moves out from behind the text.
+ const aside=T.MathUtils.smoothstep(arrival,.2,1.5)
+ if(innerWidth>innerHeight)target.x-=.07*aside
+ else{eye.z+=.14*aside;target.y+=.18*aside}
  }
  camera.position.copy(eye);camera.lookAt(target);camera.rotateZ(-angle*.4+shake*1.25*Math.sin(t*127))
  walkers.present(camera)
@@ -261,9 +301,9 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  }
  function loop(now){
  const dt=Math.min(.085,(now-stamp)*.001);stamp=now
- if(state==='play'||state==='intro'||state==='impact'||state==='dead'){
+ if(state!=='pause'){
  const count=Math.max(1,Math.ceil(dt/.016))
- for(let i=0;i<count&&(state==='play'||state==='intro'||state==='impact'||state==='dead');i++)step(dt/count)
+ for(let i=0;i<count;i++)step(dt/count)
  render()
  }else{sound.update(false,state)}
  requestAnimationFrame(loop)

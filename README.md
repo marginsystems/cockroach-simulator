@@ -15,9 +15,9 @@ Open Web Arcade also lists other [open-source Three.js games](https://openwebarc
 
 ## How to cross
 
-Watch the orange outlines. Each one predicts where a nearby shoe will land. Wait for the sole to lift, then slip through the gap. Save your dash for water or the last few centimetres to the apple. A close call instantly recharges it.
+Watch the orange outlines. Each one shows where a nearby shoe will land, stays while it stands there and fades as the heel lifts. Touching a marked shoe is as deadly as being under it, so wait for the ring to fade, then slip through the gap. Save your dash for water or the last few centimetres to the apple. A close call instantly recharges it.
 
-The crowd gets faster after each crossing. The game keeps a separate best time for each stage when browser storage is available.
+The crowd gets faster after each crossing. At the apple you can go on to the next one or run the same one again to beat your time. The game keeps a separate best time for each stage, and how close your best run came before the first win, when browser storage is available.
 
 | Action | Keyboard |
 | --- | --- |
@@ -48,7 +48,7 @@ Open the local URL printed by Vite. To build, test and preview the production ve
 
 ```sh
 npm run build
-node --test check.test.js
+node --test
 npm run preview
 ```
 

@@ -1,12 +1,12 @@
-import {pressure} from './impact.js'
+import {pressure,shove} from './impact.js'
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {prepare,groundedWalk} from './walk.js'
 import {fit,tuck,isPump} from './shoes.js'
-import soles from './soles.json'
+import soles from './soles.json' with {type:'json'}
 import {wet} from './road.js'
 
-import stopPoses from './yield.json'
+import stopPoses from './yield.json' with {type:'json'}
 import {yielding,itinerary,travel,pathZ,strides,wrap,streetLength} from './traffic.js'
 import {suit,grip,walkingStick,canePose} from './commuter.js'
 
@@ -94,10 +94,10 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  warning.scale.set(.146,1,.065);scene.add(warning)
  const pads=[{contact:shadow(.39,.19),start:isPump(style)?9:0}]
  if(isPump(style))pads.push({contact:shadow(.05,.05),start:14})
- return {pads,warning}
+ return {pads,warning,glow:0}
  })
  scene.add(model)
- actors.push({copies:[instance(model,walk,runner,route.ramp&&pause)],walk,pause,feet,route,size,elder,stickShadow:elder?shadow(.058,.058):null,offset:0,poses:runner?soles.runner[0]:soles[female?'woman':'man'][style]})
+ actors.push({style,copies:[instance(model,walk,runner,route.ramp&&pause)],walk,pause,feet,route,size,elder,stickShadow:elder?shadow(.058,.058):null,offset:0,poses:runner?soles.runner[0]:soles[female?'woman':'man'][style]})
  }}
  // Only recycle a walker after the whole body has cleared the lens.
  // Reflection has the same footprint reflected across the pavement.
@@ -138,8 +138,11 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
      }
    }
  }
+ let before=0
  function advance(t,p,playing,pace){
  let crushed=false
+ const dt=T.MathUtils.clamp(t-before,0,.02),ease=1-Math.exp(-dt*16)
+ before=t
  for(const a of actors){
  const {feet,size,route,poses}=a
  const {sign,runner}=route
@@ -170,6 +173,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  if(near>3.2){
    for(const foot of feet){
      foot.warning.visible=false
+     foot.glow=0
      foot.splashed=false
      for(const pad of foot.pads)pad.contact.visible=pad.wasDown=false
    }
@@ -177,7 +181,10 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  }
  for(let k=0;k<2;k++){
  const f=feet[k]
- if(!f.pads.some(pad=>pad.wasDown))f.splashed=false
+ if(!dt||!f.pads.some(pad=>pad.wasDown)){f.splashed=false;f.landed=z}
+ // People step aside for the runner without lifting the planted foot, up to 22 cm away from its mark.
+ const slid=Math.abs(z-f.landed)>.04
+ const stance=(cycle-k*.5+1)%1
  for(const pad of f.pads){
    const {start}=pad,tip=start===14
    const h=Math.max(0,(blend(k,start||1)-floor)*size)
@@ -210,15 +217,17 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
      if(roll||length>.082)pad.rolled=true
    }
    pad.wasDown=down
-   if(playing&&down&&p.y<.013&&dist<.21){
-     const hit={sign,x:px,z:pz,length,width}
-     if(pressure(p.x,p.z,hit)>.17)crushed=hit
+   if(playing&&down&&p.y<.013&&dist<.25){
+     const hit={sign,x:px,z:pz,length,width,style:a.style,runner,standing:stance>.2}
+     if(slid)shove(p,hit,.8*dt)
+     else if(pressure(p.x,p.z,hit)>.17)crushed=hit
    }
  }
  const remaining=(k*.5-cycle+1)%1
  const target=distance+remaining*route.stride,impact=(yielding(route,target)?stopPoses:poses)[k*50][k]
  const tx=x+sign*(impact[2]*size+remaining*route.stride)
- f.warning.visible=false
+ const inReach=(x,z)=>playing&&Math.abs(x-p.x)<.48&&Math.abs(z-p.z)<.65
+ let coming=false
  if(playing&&Math.abs(tx-p.x)<.48&&Math.abs(z-p.z)<1&&travel(route,time+.47*pace)>=target){
    // Invert the same distance curve instead of extrapolating through a stop.
    let lo=0,hi=.47
@@ -228,9 +237,18 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
      else hi=mid
    }
    const tz=pathZ(route,target,time+hi*pace)-sign*impact[0]*size
-   f.warning.visible=Math.abs(tz-p.z)<.65
-   f.warning.position.set(tx,.001,tz);f.warning.material.opacity=.96-hi*1.48
+   coming=inReach(tx,tz)
+   if(coming){f.warning.position.set(tx,.001,tz);f.glow=.96-hi*1.48}
  }
+ if(!coming){
+   // The mark stays for as long as the sole can hurt, and fades when the heel lifts.
+   const sx=x+sign*blend(k,2)*size,sz=z-sign*blend(k,0)*size
+   const flat=f.pads.some(pad=>pad.wasDown)&&!slid&&(stance<.2||(blend(k,6)-blend(k,5))*size>.07)
+   if(flat)f.warning.position.set(sx,.001,sz)
+   f.glow+=((flat&&inReach(sx,sz)?.8:0)-f.glow)*ease
+ }
+ f.warning.material.opacity=f.glow
+ f.warning.visible=f.glow>.01
  }
  }
  return crushed

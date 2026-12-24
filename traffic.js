@@ -1,3 +1,5 @@
+import {crowd} from './remix.config.js'
+
 // Metres along a repeating street. The same time function drives the skin,
 // collisions and future landing markers, including during a full stop.
 export const streetLength=15.42
@@ -12,7 +14,7 @@ const tau=2*Math.PI
 export function itinerary(lane,j,size,runner=false){
  const id=lane*6+j
  if(runner)return {runner:true,offset:j===5?secondRunner:0,lane,size,stride:1.50*size,sign:1,z:-2.55}
- const speed=1.276478*(.78+((lane*7)%9)*.048)
+ const speed=1.276478*(crowd.slowest+((lane*7)%9)*crowd.laneSpread)
  const stride=1.276478*size
  const meeting=lane===3&&j===0
  const sign=lane===3?-1:lane%2?1:-1
@@ -22,7 +24,7 @@ export function itinerary(lane,j,size,runner=false){
  return {lane,sign,speed,stride,start,station,period:stride*(7+id%5),
    hold:meeting?.61:0,ramp:meeting?.56:0,
    depth:waits?.57:.15+(id%6)*.064,phase:(id*.371+.14)%1,
-   z:-[.73,1.40,2.0,3.16,3.74,4.36,4.99,5.66,6.24][lane]}
+   z:-crowd.lanes[lane]}
 }
 export function travel(a,time){
  if(a.runner)return rushDistance(time)+a.offset

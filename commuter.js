@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {colors} from './remix.config.js'
 
 const V=T.Vector3,Q=T.Quaternion
 
@@ -16,7 +17,7 @@ function part(parent,geometry,mat,x,y,z){
 }
 
 export function suit(model,second=false){
- const cloth=second?0x423c3a:0x273548
+ const cloth=colors.suits[+second]
  const shirt=model.getObjectByName('Shirt')
  const jacket=shirt.material=material(cloth)
  // Cut the lapels, shirt front and tie in the jacket's rest coordinates.
@@ -35,7 +36,7 @@ export function suit(model,second=false){
      }
    `)
  }
- model.getObjectByName('Trousers').material=material(second?0x342f30:0x222d40)
+ model.getObjectByName('Trousers').material=material(colors.suitTrousers[+second])
  const wool=material(cloth),white=material(0xe5e5e3)
  for(const side of ['R','L']){
    for(const [bone,length,r1,r2] of [['upper_arm',.26,.077,.061],['forearm',.234,.063,.045]]){
@@ -54,7 +55,7 @@ export function suit(model,second=false){
  const bag=new T.Group()
  bag.name='Briefcase'
  model.add(bag)
- const hide=material(second?0x211f1c:0x904325,.44),edge=material(0x301a13,.45),brass=material(0xe3ab58,.27,.78)
+ const hide=material(colors.briefcases[+second],.44),edge=material(0x301a13,.45),brass=material(0xe3ab58,.27,.78)
  const box=(w,h,d,r,m,x,y,z)=>part(bag,new RoundedBoxGeometry(w,h,d,2,r),m,x,y,z)
  box(.118,.305,.436,.019,hide,0,-.225,0)
  box(.122,.013,.435,.005,edge,0,-.134,0)

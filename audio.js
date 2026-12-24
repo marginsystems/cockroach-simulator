@@ -1,3 +1,5 @@
+import {sound as volume} from './remix.config.js'
+
 export function voiceDeck(key,lines){
  const id='crossing-voices-'+key
  let queue=[],last
@@ -72,7 +74,7 @@ export function soundtrack(){
    }
    active=!active
    document.querySelector('#waves').setAttribute('d',active?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 10l5 5m0-5-5 5')
-   master.gain.value=active?.83:0
+   master.gain.value=active?volume.all:0
    if(!active){fadeVoice();return}
    context.resume().catch(console.warn)
    // update() ignores frames while muted, so any state it recorded is stale.
@@ -96,7 +98,7 @@ export function soundtrack(){
      }else if(!playing&&mode!=='dead')next=Infinity
      state=mode
    }
-   for(const [name,gain] of [['city',playing?.39:.09],['chatter',playing?.135:.035],['run',moving?.22:0]]){
+   for(const [name,gain] of [['city',playing?volume.city:.09],['chatter',playing?volume.chatter:.035],['run',moving?volume.run:0]]){
      loops[name]??=start(name,0,1,true)
      const loop=loops[name]
      if(loop&&loop.level!==gain){
@@ -108,7 +110,7 @@ export function soundtrack(){
    const deck=playing?decks.street:mode==='won'?decks.win:decks.impact
    const name=deck.peek()
    if(now<=deadline&&loading.has(name)){next=now+.25;return}
-   if(now<=deadline)voice=start(name,.39)
+   if(now<=deadline)voice=start(name,volume.voices)
    deck.advance()
    load(deck.peek())
    if(voice)quietUntil=now+buffers[name].duration+9+Math.random()*7

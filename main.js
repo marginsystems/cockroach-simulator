@@ -11,6 +11,7 @@ import {dress,waterFX} from './dressing.js'
 import {soundtrack} from './audio.js'
 import * as phone from './phone-pictures.js'
 import {squashed,progress,crossed} from './story.js'
+import {player,crowd as people,light,cameras,sound as volume,texts} from './remix.config.js'
 
 const $=selector=>document.querySelector(selector),V=T.Vector3,clamp=T.MathUtils.clamp
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.004,65)
@@ -54,12 +55,12 @@ export async function load(asset,signal,look){
 function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rush,...props],look,small){
  sky.mapping=hdr.mapping=T.EquirectangularReflectionMapping
  sky.colorSpace=T.SRGBColorSpace
- scene.environment=small?small.skylight(display.renderer,hdr):hdr;scene.environmentIntensity=.56;scene.backgroundIntensity=.91
+ scene.environment=small?small.skylight(display.renderer,hdr):hdr;scene.environmentIntensity=light.glow;scene.backgroundIntensity=light.sky
  scene.backgroundRotation.y=scene.environmentRotation.y=2.58
  if(small)small.backdrop(scene,sky)
  else scene.background=sky
- scene.fog=new T.FogExp2(0xc8d4db,.053)
- const sun=new T.DirectionalLight(0xffdfb2,2.15)
+ scene.fog=new T.FogExp2(light.fog,light.fogDensity)
+ const sun=new T.DirectionalLight(light.sun,light.sunStrength)
  sun.castShadow=true;sun.shadow.mapSize.set(look.shadow,look.shadow)
  Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5,near:.15,far:11})
  sun.shadow.camera.updateProjectionMatrix()
@@ -68,8 +69,8 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const road=street(scene,[map,norm,arm,bake],display.reflection),shadow=shadows(scene),water=waterFX(scene)
  dress(scene,props.map(o=>o.scene),shadow)
  const p=new V(),body=new T.Group(),bug=insect.scene
- body.add(bug);scene.add(body);bug.scale.setScalar(.028);bug.position.set(0,.0006,.016)
- bug.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.material.metalness=.08;m.material.roughness=.82;m.material.color.setRGB(.52,.88,.73)
+ body.add(bug);scene.add(body);bug.scale.setScalar(player.size);bug.position.set(0,.0006,.016)
+ bug.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.material.metalness=.08;m.material.roughness=.82;m.material.color.setRGB(...player.tint)
  m.material.onBeforeCompile=s=>{
  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
  #include <map_fragment>
@@ -86,7 +87,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  let vertical=0,impact=0,hitSide=1,arrival=0,closest=0,cause=''
  const keys=new Set(),input=new T.Vector2(),velocity=new T.Vector2(),stick=new T.Vector2()
  const target=new V(),eye=new V(),fruit=new V(0,.17,-6.91),apple=new V(0,0,-6.91),from=new V(),nibble=new V()
- const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',.46*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big,sign,width,roll){road.splash(x,z,t,big,big?Math.PI/2:heading,width);water.burst(x,z,big,sign,width,roll);if(roll)return;if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
+ const fx={dodge(){if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}},step(x,z,d){if(state!=='play')return;shake=Math.max(shake,.003*Math.max(0,1-d/.72));sound.play('step',volume.step*Math.max(0,1-d/1.1),.73+Math.random()*.32)},splash(x,z,big,sign,width,roll){road.splash(x,z,t,big,big?Math.PI/2:heading,width);water.burst(x,z,big,sign,width,roll);if(roll)return;if(state==='play')sound.play('splash',big?.14:.34,big?.74:1.4)}}
  const walkers=crowd(scene,cast.scene,motion,shadow,fx,rush,footwear.scene)
  lightActors(scene,probes)
  // Per crossing: the best time to the apple, and how close the best run came before the first win.
@@ -98,6 +99,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const pad=$('#stick')
  let finger=null
  function letGo(){finger=null;stick.set(0,0);pad.firstChild.style.transform=''}
+ const title=([white,gold])=>white+'<em>'+gold+'</em>'
  function screen(next){
  state=next;const playing=state==='play'
  for(const q of ['main','footer','#shade'])$(q).hidden=playing
@@ -106,8 +108,8 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  letGo()
  const win=next==='won',dead=next==='dead'
  $('#location').textContent='CROSSING '+String(stage).padStart(2,'0')+'   /   '+elapsed.toFixed(2)+' S'
- $('#title').innerHTML=dead?'Squashed<em>underfoot</em>':win?'Made it<em>across</em>':'Taking<em>cover</em>'
- $('#story').textContent=dead?cause:win?crossed(elapsed,record):'Time stands still. Even the shoes.'
+ $('#title').innerHTML=title(dead?texts.dead:win?texts.won:texts.paused)
+ $('#story').textContent=dead?cause:win?crossed(elapsed,record):texts.pauseStory
  $('#way').hidden=!dead
  if(dead){
    const left=p.distanceTo(apple),mark=$('#way b')
@@ -138,14 +140,14 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  }
  function jump(){
  if(state!=='play'||p.y>0||vertical>0)return
- vertical=1.22
+ vertical=player.jumpSpeed
  if(wasWet)fx.splash(p.x,p.z,false)
  sound.play('dash',.19,1.6)
  }
  $('#jump').onpointerdown=jump
  function dash(){
  if(cool>0||state!=='play')return
- boost=.19;cool=1.35;sound.play('dash',.38)
+ boost=player.dashTime;cool=player.dashCooldown;sound.play('dash',.38)
  }
  function pause(){if(state==='play')screen('pause');else if(state==='pause')begin()}
  $('#pause').onclick=pause
@@ -197,11 +199,11 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const goal=Math.atan2(input.x,input.y)
  heading+=Math.atan2(Math.sin(goal-heading),Math.cos(goal-heading))*(1-Math.exp(-dt*22))
  }
- input.multiplyScalar(boost>0?1.57:wasWet?.41:.535)
+ input.multiplyScalar(boost>0?player.dashSpeed:wasWet?player.waterSpeed:player.runSpeed)
  velocity.lerp(input,1-Math.exp(-dt*(boost>0?45:23)))
  p.x=clamp(p.x+velocity.x*dt,-1.22,1.22);p.z=clamp(p.z+velocity.y*dt,-6.84,.03)
  if(vertical!==0||p.y>0){
-   vertical-=5.64*dt
+   vertical-=player.gravity*dt
    p.y=Math.max(0,p.y+vertical*dt)
    if(!p.y){vertical=0;shake=.0016}
  }
@@ -221,7 +223,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  if(state==='arrive'&&arrival>.9)screen('won')
  }
  const {x,z}=p
- const hit=walkers.advance(sim,p,playing,1+Math.min(.75,(stage-1)*.12))
+ const hit=walkers.advance(sim,p,playing,1+Math.min(people.fastest,(stage-1)*people.stageFaster))
  // A shoe that shoves the roach aside also takes the speed out of its stride.
  const brake=Math.exp(-dt*60)
  if((p.x-x)*velocity.x<0)velocity.x*=brake
@@ -232,7 +234,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
    state='impact';impact=0;hitSide=hit.sign;shake=.014
    boost=vertical=p.y=0;velocity.set(0,0)
    $('#hud').hidden=$('#pause').hidden=true
-   sound.play('smash',.71)
+   sound.play('smash',volume.smash)
    body.position.copy(p);body.rotation.set(0,heading,0)
    strike.stamp(hit,p)
  }
@@ -262,7 +264,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  target.set(innerWidth>innerHeight?-.054:0,innerWidth>innerHeight?.024:.111,.008)
  camera.fov=innerWidth>innerHeight?48:74
  }else{
- const [height,back,fov]=[[.135,.19,64],[.072,.165,70],[.32,.24,60]][mode]
+ const [height,back,fov]=cameras[mode]
  angle+=(velocity.x*.11-angle)*.13
  eye.set(p.x-angle,height+p.y*.74+reveal*.104+Math.sin(t*150)*shake+(moving?.0012*Math.sin(t*34):0),p.z+back+boost*.12-reveal*.046)
  target.set(p.x+angle*.63+hitSide*.049*reveal,(mode===1?.033:.011)+p.y*.55,p.z-(mode===2?.184:.132)*(1-reveal)+velocity.y*.031)
@@ -290,13 +292,13 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const remaining=Math.hypot(p.x,p.z+6.91)
  $('#dist').textContent=remaining.toFixed(2)+' m';$('#time').textContent=elapsed.toFixed(1)+' s'
  $('#progress').style.transform='scaleX('+clamp(1-remaining/6.91,0,1)+')'
- $('#energy').style.transform='scaleX('+(1-cool/1.35)+')'
+ $('#energy').style.transform='scaleX('+(1-cool/player.dashCooldown)+')'
  $('#dashText').textContent=cool?'READY IN '+cool.toFixed(1):'DASH'
  const point=fruit.clone().project(camera)
  $('#marker').style.left=clamp(50+point.x*50,4,96)+'%'
  $('#marker').style.top=clamp(50-point.y*50,14,80)+'%'
  $('#marker').textContent=Math.abs(point.x)>.94?(point.x<0?'◀':'▶'):'◆'
- $('#alert').textContent=elapsed-bonus<.68?'CLOSE CALL   /   DASH READY':remaining<1.1&&Math.abs(p.x)>.15?'MOVE '+(p.x>0?'LEFT':'RIGHT')+' TO THE APPLE':''
+ $('#alert').textContent=elapsed-bonus<.68?texts.closeCall:remaining<1.1&&Math.abs(p.x)>.15?'MOVE '+(p.x>0?'LEFT':'RIGHT')+' TO '+texts.goal.toUpperCase():''
  }
  }
  function loop(now){

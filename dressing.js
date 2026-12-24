@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {wet} from './road.js'
+import {appleHeight} from './remix.config.js'
 export function dress(scene,assets,shadow){
  const [chips,apple,can,bag,lamp]=assets
  let seed=191
@@ -17,7 +18,7 @@ export function dress(scene,assets,shadow){
  sh.position.set(x,.0007,z)
  return obj
  }
- put(apple,0,-6.91,.137,.5,.39)
+ put(apple,0,-6.91,appleHeight,.5,.39)
  put(can,-.62,-.28,.082,-.87,Math.PI/2)
  put(can,1.16,-3.1,.097,.44,Math.PI/2)
  for(let side of [-1,1]){

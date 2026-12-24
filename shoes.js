@@ -1,21 +1,17 @@
 import {exposedFoot} from './open-shoes.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {colors} from './remix.config.js'
 
 // Heights guide the trouser cuff above each imported shoe collar.
 const collars=[.106,.141,.182,.115,.19,.231,.086,.106,.095]
-const looks=[
- ['flip',0,0x177e84,0,0xfad598,0x163939],
- ['pump',0,0x271823,0,0x952531,0x1a1817],
- ['flip',0,0xf57239,0,0x293452,0x151729],
- ['pump',0,0x931e36,0,0x29171a,0x1a1714]
-]
+const looks=['flip','pump','flip','pump']
 export const styleCount=collars.length+looks.length
-export const isPump=i=>looks[i-collars.length]?.[0]==='pump'
+export const isPump=i=>looks[i-collars.length]==='pump'
 const cache=new Map()
 const V=T.Vector3
 function build(shoe,female,index,skin){
- const [style,,accent,,sole,rubber]=looks[index-collars.length]
+ const style=looks[index-collars.length],[accent,sole,rubber]=colors.openShoes[index-collars.length]
  const parts=[],indices=[],weights=[]
  for(const side of [-1,1]){
    const bone=shoe.skeleton.bones.findIndex(b=>b.name==='DEF-foot'+(side<0?'R':'L'))

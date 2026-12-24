@@ -9,20 +9,10 @@ import {wet} from './road.js'
 import stopPoses from './yield.json' with {type:'json'}
 import {yielding,itinerary,travel,pathZ,strides,wrap,streetLength} from './traffic.js'
 import {suit,grip,walkingStick,canePose} from './commuter.js'
+import {crowd as people,colors} from './remix.config.js'
 
 // Pick by lane and arrival order so a straight run sees different silhouettes.
-// 0 white cupsole, 8 oxford, 9/11 sandals, 10/12 black and wine pumps.
-const wardrobe=[
- [1,3,10,8,9,0],
- [6,4,2,0,11,12],
- [7,1,10,5,9,8],
- [2,12,3,11,8,8],
- [4,6,10,9,0,1],
- [11,8,3,12,2,4],
- [9,0,7,1,10,6],
- [5,12,4,9,8,0],
- [10,3,11,2,12,0]
-]
+const {wardrobe}=people
 
 export function shadows(scene){
  const c=document.createElement('canvas');c.width=c.height=128
@@ -49,10 +39,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
    const head=model.getObjectByName('DEF-head')
    return {model,mixer,moving,waiting,hold:runner||model.getObjectByName("WalkingStick")?grip(model):null,head}
  }
- const shirts=[0xedc875,0xfe6026,0x90c4c6,0x68936a,0x95222d,0xeae6dd,0x648ba9]
- const denim=[0x637993,0x27364b,0x4a4438,0x966a53,0x393944,0x819da5]
- const complexions=[0xffe4d1,0xa47056,0xe6ae8a,0x814e39,0xfff6ea,0xcc9572]
- const hair=[0x331d13,0x251a18,0x98512f,0xd1a56f,0x71665b]
+ const {shirts,trousers,skin:complexions,hair}=colors
  const actors=[]
  const ring=new T.RingGeometry(.88,1,56).rotateX(-Math.PI/2)
  for(let lane=0;lane<9;lane++){
@@ -63,7 +50,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  const route=itinerary(lane,j,size,runner)
  const {sign}=route
  const style=wardrobe[lane][j],elder=!runner&&style===8
- const skin=complexions[(i*5+lane)%6]
+ const skin=complexions[(i*5+lane)%complexions.length]
  let skeleton
  model.traverse(o=>{
  if(!o.isMesh)return
@@ -77,12 +64,12 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
    o.boundingSphere=new T.Sphere(new T.Vector3(0,y,0),r)
  }
  o.material=o.material.clone()
- if(o.name==='Shirt')o.material.color.setHex(shirts[(i+lane)%7])
- if(o.name==='Trousers')o.material.color.setHex(denim[(i+lane)%6])
+ if(o.name==='Shirt')o.material.color.setHex(shirts[(i+lane)%shirts.length])
+ if(o.name==='Trousers')o.material.color.setHex(trousers[(i+lane)%trousers.length])
  if(o.name==='Footwear')fit(o,female,style,skin,scans)
  if(o.name==='Trousers')tuck(o,female,style)
  if(o.name==='Head'||o.name==='Hands')o.material.color.setHex(skin)
- if(o.name.startsWith('Hair_'))o.material.color.setHex(elder?0xb6afa5:hair[(i*7+lane)%5])
+ if(o.name.startsWith('Hair_'))o.material.color.setHex(elder?colors.oldHair:hair[(i*7+lane)%hair.length])
  o.castShadow=true;o.receiveShadow=true
  })
  model.scale.setScalar(size);model.rotation.y=sign*Math.PI/2
@@ -90,7 +77,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  if(elder)walkingStick(model)
  const walk=runner?run:walks[+female],pause=pauses[+female]
  const feet=[0,1].map(()=>{
- const warning=new T.Mesh(ring,new T.MeshBasicMaterial({color:0xff6725,transparent:true,depthWrite:false}))
+ const warning=new T.Mesh(ring,new T.MeshBasicMaterial({color:colors.ring,transparent:true,depthWrite:false}))
  warning.scale.set(.146,1,.065);scene.add(warning)
  const pads=[{contact:shadow(.39,.19),start:isPump(style)?9:0}]
  if(isPump(style))pads.push({contact:shadow(.05,.05),start:14})
@@ -201,7 +188,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
    if(down&&!pad.wasDown){
      pad.rolled=false
      if(near<1.4&&start!==9){
-       if(playing&&dist>.155&&dist<.22)fx.dodge()
+       if(playing&&dist>.155&&dist<people.closeCall)fx.dodge()
        fx.step(px,pz,dist)
      }
    }
@@ -228,9 +215,9 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  const tx=x+sign*(impact[2]*size+remaining*route.stride)
  const inReach=(x,z)=>playing&&Math.abs(x-p.x)<.48&&Math.abs(z-p.z)<.65
  let coming=false
- if(playing&&Math.abs(tx-p.x)<.48&&Math.abs(z-p.z)<1&&travel(route,time+.47*pace)>=target){
+ if(playing&&Math.abs(tx-p.x)<.48&&Math.abs(z-p.z)<1&&travel(route,time+people.warning*pace)>=target){
    // Invert the same distance curve instead of extrapolating through a stop.
-   let lo=0,hi=.47
+   let lo=0,hi=people.warning
    for(let n=0;n<9;n++){
      const mid=(lo+hi)/2
      if(travel(route,time+mid*pace)<target)lo=mid

@@ -54,6 +54,10 @@ npm run preview
 
 Serve the entire `dist/` directory over HTTP or HTTPS. The production loader fetches binary pieces relative to the page, so opening the HTML file directly will fail. Build before testing because the integrity tests read the generated manifest.
 
+## Remix it
+
+Make this game your own, or tell your AI agent something like "remix this game, but make the giant shoes cats". [REMIX.md](REMIX.md) is the guide: how to run the game, which file holds what, and a complete example. The speeds, colours, shoes and texts are in [remix.config.js](remix.config.js). Publish your version from the [remix page](https://openwebarcade.com/games/cockroach-simulator/remix).
+
 ## Inside the game
 
 | What you see | How it works |

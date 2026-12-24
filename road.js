@@ -1,5 +1,6 @@
 import * as T from 'three'
-export const pools=[[.015,-.348,.33,.172],[-.7,-1.21,.63,.38],[.48,-1.84,.48,.29],[.01,-2.58,.56,.22],[-.85,-3.5,.61,.53],[.59,-4.03,.86,.26],[-.17,-5.07,.51,.39],[.68,-5.95,.7,.49],[-.36,-6.42,.42,.21]]
+import {puddles as pools} from './remix.config.js'
+export {pools}
 export const wet=(x,z)=>{
  const edge=.042*Math.sin(x*61+Math.sin(z*48))+.064*Math.cos(z*39+Math.sin(x*50))
  return pools.some(([a,b,w,h])=>Math.hypot((x-a)/w,(z-b)/h)+edge<.99)

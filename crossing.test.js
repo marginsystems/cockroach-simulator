@@ -8,6 +8,7 @@ import {crowd} from './crowd.js'
 import {wet} from './road.js'
 import {styleCount} from './shoes.js'
 import {footwear,squashed,progress,crossed} from './story.js'
+import {texts} from './remix.config.js'
 
 // The real crowd without a screen. Pictures play no part in where a sole lands.
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1})
@@ -51,22 +52,25 @@ test('a planted shoe that slides off its mark shoves the roach and does not crus
  assert.ok(p.z> -3.01&&p.z< -2.95,'pushed back to '+p.z)
 })
 
+// The names and texts come from remix.config.js, so that these tests also hold for a remix.
+const {goal,ring}=texts,first=name=>name[0].toUpperCase()+name.slice(1)
+
 test('the panel names every shoe, where it came from and what would have helped',()=>{
  assert.equal(footwear.length,styleCount)
  const hit={style:1,sign:1,runner:false,standing:false},dry={wet:false,moving:true}
- assert.equal(squashed(hit,dry),'A red high-top came down from the left. Stop short of an orange ring.')
- assert.match(squashed({...hit,style:11,sign:-1},{wet:false,moving:false}),/^An orange flip-flop came down from the right\. Dash away/)
+ assert.equal(squashed(hit,dry),first(footwear[1])+' came down from the left. Stop short of '+ring[0]+'.')
+ assert.ok(squashed({...hit,style:11,sign:-1},{wet:false,moving:false}).startsWith(first(footwear[11])+' came down from the right. Dash away'))
  assert.match(squashed(hit,{wet:true,moving:true}),/dash through it\.$/)
- assert.match(squashed({...hit,runner:true},dry),/^The running commuter’s shoe /)
- assert.equal(squashed({...hit,standing:true},dry),'You ran into a red high-top that was still standing. Go when its orange ring fades.')
+ assert.ok(squashed({...hit,runner:true},dry).startsWith(first(texts.runner)+' '))
+ assert.equal(squashed({...hit,standing:true},dry),'You ran into '+footwear[1]+' that was still standing. Go when '+ring[1]+' fades.')
 })
 
 test('the panel says how far the apple was and whether that was the best run',()=>{
- assert.equal(progress(5.6,0,0),'5.60 m to the apple')
- assert.equal(progress(2.5,5.6,0),'2.50 m to the apple, your best run yet')
- assert.equal(progress(6.28,5.6,0),'6.28 m to the apple, best run 5.60 m')
- assert.equal(progress(6.28,5.6,15),'6.28 m to the apple')
- assert.match(crossed(14.98,0),/^14\.98 s to the apple\./)
+ assert.equal(progress(5.6,0,0),'5.60 m to '+goal)
+ assert.equal(progress(2.5,5.6,0),'2.50 m to '+goal+', your best run yet')
+ assert.equal(progress(6.28,5.6,0),'6.28 m to '+goal+', best run 5.60 m')
+ assert.equal(progress(6.28,5.6,15),'6.28 m to '+goal)
+ assert.ok(crossed(14.98,0).startsWith('14.98 s to '+goal+'.'))
  assert.match(crossed(14.5,14.98),/^14\.50 s, your best by 0\.48 s\./)
  assert.match(crossed(15.6,14.98),/^15\.60 s, 0\.62 s behind your best\./)
  assert.match(crossed(14.981,14.98),/level with your best/)

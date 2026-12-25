@@ -7,7 +7,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {crowd} from './crowd.js'
 import {wet} from './road.js'
 import {styleCount} from './shoes.js'
-import {footwear,squashed,progress,crossed} from './story.js'
+import {footwear,squashed,progress,crossed,arcadeTime} from './story.js'
 import {texts} from './remix.config.js'
 
 // The real crowd without a screen. Pictures play no part in where a sole lands.
@@ -76,4 +76,9 @@ test('the panel says how far the apple was and whether that was the best run',()
  assert.match(crossed(14.981,14.98),/level with your best/)
  assert.match(crossed(14.98,14.98),/level with your best/)
  assert.match(crossed(14.979,14.98),/^14\.98 s, your best by a hair\./)
+})
+
+test('every crossing sends its time to a board of its own',()=>{
+ assert.deepEqual(arcadeTime(1,14.9816),[14982,{unit:'ms',board:'crossing-1'}])
+ assert.deepEqual(arcadeTime(12,20),[20000,{unit:'ms',board:'crossing-12'}])
 })

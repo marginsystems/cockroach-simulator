@@ -10,7 +10,7 @@ import {crowd,shadows} from './crowd.js'
 import {dress,waterFX} from './dressing.js'
 import {soundtrack} from './audio.js'
 import * as phone from './phone-pictures.js'
-import {squashed,progress,crossed} from './story.js'
+import {squashed,progress,crossed,arcadeTime} from './story.js'
 import {player,crowd as people,light,cameras,sound as volume,texts} from './remix.config.js'
 
 const $=selector=>document.querySelector(selector),V=T.Vector3,clamp=T.MathUtils.clamp
@@ -120,12 +120,14 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
    $('#way span').textContent=progress(left,closest,record)
    if(!closest||left<closest)keep('roach-closest-',closest=left)
  }
- if(win&&(!record||elapsed<record))keep('roach-best-',record=elapsed)
+  if(win){if(!record||elapsed<record)keep('roach-best-',record=elapsed)}
  $('#again').hidden=!win
  $('#again').textContent='Beat '+record.toFixed(2)+' s'
  $('#label').textContent=dead?'Try again':win?'Next crossing':'Resume'
- $('#record').textContent=(record?'BEST   '+record.toFixed(2)+' S     /     ':'')+nearMisses+' CLOSE CALL'+(nearMisses===1?'':'S')
- }
+  $('#record').textContent=(record?'BEST   '+record.toFixed(2)+' S     /     ':'')+nearMisses+' CLOSE CALL'+(nearMisses===1?'':'S')
+  // Last, so that a bridge that throws cannot leave the save and the panel stale.
+  if(win)window.OWA?.score?.(...arcadeTime(stage,elapsed))
+  }
  function begin(same){
  if(['play','impact','arrive'].includes(state))return
  if(state!=='pause'){

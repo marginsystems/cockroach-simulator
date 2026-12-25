@@ -17,7 +17,7 @@ Open Web Arcade also lists other [open-source Three.js games](https://openwebarc
 
 Watch the orange outlines. Each one shows where a nearby shoe will land, stays while it stands there and fades as the heel lifts. Touching a marked shoe is as deadly as being under it, so wait for the ring to fade, then slip through the gap. Save your dash for water or the last few centimetres to the apple. A close call instantly recharges it.
 
-The crowd gets faster after each crossing. At the apple you can go on to the next one or run the same one again to beat your time. The game keeps a separate best time for each stage, and how close your best run came before the first win, when browser storage is available.
+The crowd gets faster after each crossing. At the apple you can go on to the next one or run the same one again to beat your time. The game keeps a separate best time for each stage, and how close your best run came before the first win, when browser storage is available. On Open Web Arcade every crossing also has its own leaderboard of best times.
 
 | Action | Keyboard |
 | --- | --- |

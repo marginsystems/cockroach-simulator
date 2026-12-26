@@ -1,4 +1,13 @@
 import * as T from 'three'
+// Reflect the rolled camera about the street. The water shader flips Y on read.
+export function reflectCamera(camera,mirror,dir){
+ mirror.copy(camera);mirror.position.y*=-1
+ camera.getWorldDirection(dir);dir.y*=-1
+ mirror.up.setFromMatrixColumn(camera.matrixWorld,1)
+ mirror.up.x*=-1;mirror.up.z*=-1
+ mirror.lookAt(dir.add(mirror.position))
+}
+
 export function optics(canvas,scene,camera,look){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false})
  renderer.shadowMap.enabled=true
@@ -8,7 +17,7 @@ export function optics(canvas,scene,camera,look){
  const supports4x=[gl.RGBA16F,gl.DEPTH_COMPONENT24].every(format=>
    gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES).includes(4))
  const samples=supports4x?look.samples:0
- const scale=supports4x||look.phone?1:2
+ const scale=supports4x?1:2
  const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
  scene.matrixWorldAutoUpdate=false
  reflection.resolveDepthBuffer=false
@@ -37,6 +46,7 @@ export function optics(canvas,scene,camera,look){
  for(int i=0;i<10;i++){
  float f=float(i)+.5;
  vec2 off=vec2(cos(f*2.4),sin(f*2.4))*(sqrt(.1*f)*blur/1080.);
+ off.x*=pixel.x/pixel.y;
  c+=texture2D(frame,q+off+p*r*speed*(f-5.)*.012).rgb;
  }
  c/=12.;
@@ -50,7 +60,7 @@ export function optics(canvas,scene,camera,look){
  post.add(new T.Mesh(new T.PlaneGeometry(2,2),grade))
  function resize(){
  const ratio=Math.min(devicePixelRatio,look.dpr)
- let w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
+ const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
  renderer.setSize(w,h,false);target.setSize(w*scale,h*scale)
  reflection.setSize(Math.ceil(w*scale*look.mirror),Math.ceil(h*scale*look.mirror))
  uniforms.pixel.value.set(1/w,1/h);camera.aspect=w/h;camera.updateProjectionMatrix()
@@ -60,11 +70,14 @@ export function optics(canvas,scene,camera,look){
  function draw(ground,focus,opening,speed){
  uniforms.focus.value=focus;uniforms.opening.value=opening;uniforms.speed.value=speed
  camera.updateProjectionMatrix();camera.updateMatrixWorld()
- mirror.copy(camera);mirror.position.y*=-1
- camera.getWorldDirection(dir);dir.y*=-1;mirror.up.set(0,1,0);mirror.lookAt(dir.add(mirror.position))
+ reflectCamera(camera,mirror,dir)
  scene.updateMatrixWorld()
- ground.visible=false;renderer.setRenderTarget(reflection);renderer.render(scene,mirror)
- ground.visible=true;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(target);renderer.render(scene,camera)
+ // Both views use this frame's foot positions for the shadow pass.
+ renderer.shadowMap.needsUpdate=true
+ ground.visible=false
+ try{renderer.setRenderTarget(reflection);renderer.render(scene,mirror)}
+ finally{ground.visible=true;renderer.setRenderTarget(null)}
+ renderer.setRenderTarget(target);renderer.render(scene,camera)
  renderer.setRenderTarget(null);renderer.render(post,screen)
  }
  return {renderer,draw,reflection,target}

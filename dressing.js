@@ -8,7 +8,9 @@ export function dress(scene,assets,shadow){
  function put(template,x,z,height,angle=0,tilt=0){
  const obj=template.clone()
  obj.rotation.set(tilt,angle,0,'YXZ')
- const box=new T.Box3().setFromObject(obj)
+ // Use the tilted apple's actual surface. A rotated bounding box has a
+ // corner below the skin that would hold the fruit 14 mm off the road.
+ const box=new T.Box3().setFromObject(obj,true)
  const scale=height/(box.max.y-box.min.y)
  obj.scale.multiplyScalar(scale)
  obj.position.set(x-(box.min.x+box.max.x)*scale/2,-box.min.y*scale,z-(box.min.z+box.max.z)*scale/2)

@@ -10,6 +10,14 @@ The camera sits 13.5 cm above the road in chase mode. Switch to ground view and 
 
 [main.js](../main.js) samples movement, steers the shell toward the direction of travel and advances the simulation in steps of at most 16 ms. A frame contributes at most 85 ms, limiting how far a shoe can travel after a stall. The crowd evaluates collisions during the substeps, then poses visible skeletons once for the rendered frame.
 
+## Racing your own crossing
+
+[pace.js](../pace.js) borrows the idea of racing a recorded run from Rainline. The white tick shows the previous best's position along the street, including retreats. The game samples it ten times per second, in millimetres. Runs over two minutes keep just the lane times. Each split uses the first forward crossing of that lane's centre, interpolated within the simulation step.
+
+Only a new best replaces the recording. The saved time and lane positions have to match the current record and street before the display uses it. The original per-stage time stays valid on its own. The arcade still receives one time in milliseconds per finish. Neither a restart nor a split submits a score.
+
+[pad.js](../pad.js) samples a standard controller once per frame, even on menus. A radial dead zone and edge-triggered buttons let the same stick and buttons work for racing and menu choices. The keyboard and touch inputs also work in frames where the browser denies access to the Gamepad API.
+
 ## How a footstep becomes a hazard
 
 1. [walk.js](../walk.js) reads the captured walk from `public/walk.bin` using the channel names in `bones.json`. It samples each rig’s neutral ankle and toe transforms. Heel strike, flat stance, toe roll and swing are evaluated against that rest pose.
@@ -19,6 +27,8 @@ The camera sits 13.5 cm above the road in chase mode. Switch to ground view and 
 5. The renderer tests whole-body bounds against the camera frustum, including the reflected vertical extent. It can draw another copy of a walker farther along the lane while the previous one is still on screen. Distant walkers use the same continuous stride clock as nearby ones.
 
 A dash lasts 0.19 seconds and normally needs 1.35 seconds to recharge. A near miss resets that cooldown. A stomp briefly slows the crowd, compresses the shell and pulls the camera up before showing the retry prompt. [story.js](../story.js) writes that prompt from the hit itself: which shoe, from which side, whether it landed or was already standing, and how far the apple was. Each new stage adds 12 percentage points to walking speed, capped at 1.75 times the original pace.
+
+The warm edge on the side of an approaching foot uses the same predicted time and location as the ring. [hud.js](../hud.js) gives the most urgent nearby landing priority. A foot between the camera and the player has a small dithered cutaway, adapted from Midnight Snack, so the shell stays visible. This affects only the main view during play and pause. Impacts and shadows use the entire shoe.
 
 ## Lighting the road and the moving cast
 
@@ -37,7 +47,7 @@ The street combines Poly Haven’s Asphalt Pit Lane scan with procedural crossin
 
 ## Water, reflections and the lens
 
-[optics.js](../optics.js) mirrors the camera across the street, hides the road to avoid feedback and renders the reflected scene. It then renders the normal view into a color target with depth. Both targets use the display pixel ratio and 4× MSAA when supported. The fallback doubles each target dimension for supersampling.
+[optics.js](../optics.js) mirrors the camera position, direction and rolled up axis across the street, hides the road to avoid feedback and renders the reflected scene. The normal and mirrored views share a shadow map updated before either view draws. Both targets match the drawing buffer and use 4× MSAA when supported. The fallback doubles each target dimension for supersampling.
 
 [road.js](../road.js) starts each splash at two separated points. Every point contributes a signed surface slope. Where the slopes point the same way, the reflection bends more. Where they oppose one another, it settles. Summing the slopes **before** computing the normal and highlights produces interference. A spatially varying wave speed breaks the circular symmetry. The shader attenuates short waves at a distance and fades them near the shore. [dressing.js](../dressing.js) adds airborne droplets.
 
@@ -45,7 +55,9 @@ The final pass reconstructs distance from depth, keeps focus near the cockroach 
 
 ## Audio and delivery
 
-[audio.js](../audio.js) creates a Web Audio context on the first sound toggle. Looping street ambience and running sounds use gain ramps. Steps vary in pitch and fall off with distance. Splashes, dashes and impacts are triggered by simulation events.
+[audio.js](../audio.js) creates a Web Audio context on the first sound toggle. Looping street ambience and running sounds use gain ramps. As in Buzz Out, short sounds can be panned. Steps and shoe splashes fade with distance and pan with their position relative to the shell.
+
+While the street downloads, the title uses a still of the first rendered frame. To refresh the two pictures in `intro/`, capture the canvas without the interface at 1600 × 900 and 720 × 1280. Let the live view replace the still after the first draw.
 
 [vite.config.js](../vite.config.js) splits scene files into pieces of at most 2 MiB and uses gzip when it saves more than 4%. [scans.js](../scans.js) starts twelve download workers alongside the renderer import, interleaves the files and retries stalled pieces. Each received block resets the inactivity timer. A failed or silent renderer import gets one fresh URL after at most 12 seconds. Only the winning module initializes WebGL. On failure the loader cancels pending downloads, releases temporary URLs and keeps Reload visible. The loader reassembles each file, decompresses it when needed, checks its length and releases temporary object URLs after loading. The [build tests](../check.test.js) compare reconstructed files byte for byte with the sources.
 
@@ -57,10 +69,10 @@ A browser on a phone closes the page when it takes too much graphics memory, and
 | --- | --- | --- |
 | Pictures | WebP at full size, unpacked on the graphics card | KTX2 copies, packed on the graphics card at 4 or 8 bits a pixel |
 | Pixel ratio | The display's own | At most 1.5 |
-| Smoothing | 4× MSAA | 2× MSAA, none on the canvas |
-| Puddle mirror | Full size | Half size |
+| Smoothing | 4× MSAA | 4× MSAA offscreen |
+| Puddle mirror | Full size | Full size |
 | Shadow map | 2048 | 1024 |
-| Backdrop | A cube made by three.js | The wide picture itself |
+| Backdrop | A cube made by three.js from the 4096 × 2048 panorama | The same 4096 × 2048 panorama sampled directly |
 
 [phone-pictures.js](../phone-pictures.js) holds what only phones use. Three workers unpack one picture each. Every picture goes to the graphics card before the first frame and its copy in memory is dropped, so a graphics reset reloads the page.
 

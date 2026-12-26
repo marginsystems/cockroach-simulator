@@ -4,8 +4,34 @@ import {readFileSync} from 'node:fs'
 import {voiceDeck,dialogue} from './audio.js'
 import {pressure,imprint} from './impact.js'
 import {street,wet} from './road.js'
-import {waterFX} from './dressing.js'
+import {dress,waterFX} from './dressing.js'
+import {appleHeight} from './remix.config.js'
+import {reflectCamera} from './optics.js'
 import * as T from 'three'
+
+test('the tilted fruit rests on its skin at the configured height',()=>{
+ const scene=new T.Scene(),fruit=new T.Mesh(new T.SphereGeometry(1,24,16))
+ const prop=new T.Mesh(new T.BoxGeometry())
+ dress(scene,[new T.Group(),fruit,prop,prop,prop],()=>new T.Object3D())
+ const box=new T.Box3().setFromObject(scene.children[0],true)
+ assert.ok(Math.abs(box.min.y)<1e-6)
+ assert.ok(Math.abs(box.max.y-appleHeight)<1e-6)
+})
+
+test('a contact point on the water stays under its foot through turns and roll',()=>{
+ for(const aspect of [16/9,9/16])for(const roll of [-.11,0,.06]){
+   const main=new T.PerspectiveCamera(64,aspect,.004,65),mirror=new T.PerspectiveCamera()
+   main.position.set(-.1,.135,.19);main.lookAt(.02,.01,-.13)
+   main.rotateZ(roll);main.updateMatrixWorld()
+   reflectCamera(main,mirror,new T.Vector3())
+   mirror.updateMatrixWorld()
+   for(const x of [-.2,.05,.31]){
+     const point=new T.Vector3(x,0,-.48)
+     const a=point.clone().project(main),b=point.project(mirror)
+     assert.ok(Math.abs(a.x-b.x)<1e-6&&Math.abs(a.y+b.y)<1e-6)
+   }
+ }
+})
 
 test('every voice clip exists, decks survive reload and never echo across a shuffle',()=>{
  const saved=new Map()

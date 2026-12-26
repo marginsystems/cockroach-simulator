@@ -57,6 +57,7 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  if(o.name.startsWith('Hair_'))o.visible=o.name==='Hair_'+(female?['short03','braid01','ponytail01']:['short02','short04','short01'])[(i+lane)%3]
  if(!o.visible)return
  if(o.isSkinnedMesh){
+   o.userData.pedestrian=true
    skeleton??=o.skeleton;o.skeleton=skeleton
    // Cull parts separately with room for both gaits and the head turn.
    const [y,r]=/Head|Eyes|Eyebrows|Hair_/.test(o.name)?[1.57,.67]:
@@ -126,10 +127,12 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
    }
  }
  let before=0
+ const warning={sign:1,strength:0}
  function advance(t,p,playing,pace){
  let crushed=false
  const dt=T.MathUtils.clamp(t-before,0,.02),ease=1-Math.exp(-dt*16)
  before=t
+ warning.strength=0
  for(const a of actors){
  const {feet,size,route,poses}=a
  const {sign,runner}=route
@@ -225,7 +228,15 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
    }
    const tz=pathZ(route,target,time+hi*pace)-sign*impact[0]*size
    coming=inReach(tx,tz)
-   if(coming){f.warning.position.set(tx,.001,tz);f.glow=.96-hi*1.48}
+   if(coming){
+     f.warning.position.set(tx,.001,tz);f.glow=.96-hi*1.48
+     // Use the most urgent predicted foot centre and time, including commuter stops.
+     const reach=Math.hypot((tx-p.x)/.24,(tz-p.z)/.15)
+     const urgency=(1-T.MathUtils.smoothstep(reach,.45,1))*(1-T.MathUtils.smoothstep(hi,.04,people.warning))
+     if(urgency>warning.strength){
+       warning.strength=urgency;warning.sign=sign
+     }
+   }
  }
  if(!coming){
    // The mark stays for as long as the sole can hurt, and fades when the heel lifts.
@@ -240,5 +251,5 @@ export function crowd(scene,cast,bytes,shadow,fx,rush,scans){
  }
  return crushed
  }
- return {advance,present}
+ return {advance,present,warning}
 }

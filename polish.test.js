@@ -6,8 +6,23 @@ import {pressure,imprint} from './impact.js'
 import {street,wet} from './road.js'
 import {dress,waterFX} from './dressing.js'
 import {appleHeight} from './remix.config.js'
-import {reflectCamera} from './optics.js'
+import {reflectCamera,smoothing} from './optics.js'
+import {LOOKS} from './phone.js'
 import * as T from 'three'
+
+test('both HDR views use 4× when supported and stay at display size on constrained phones',()=>{
+ const four=new Int32Array([4,2]),two=new Int32Array([2]),none=new Int32Array()
+ for(const look of Object.values(LOOKS)){
+   assert.deepEqual(smoothing(look,four,four),{samples:4,scale:1,fxaa:false})
+ }
+ for(const formats of [[four,two],[two,four],[two,two]]){
+   assert.deepEqual(smoothing(LOOKS.phone,...formats),{samples:2,scale:1,fxaa:true})
+ }
+ for(const formats of [[four,none],[none,four],[two,new Int32Array([4])]]){
+   assert.deepEqual(smoothing(LOOKS.phone,...formats),{samples:0,scale:1,fxaa:true})
+   assert.deepEqual(smoothing(LOOKS.full,...formats),{samples:0,scale:2,fxaa:false})
+ }
+})
 
 test('the tilted fruit rests on its skin at the configured height',()=>{
  const scene=new T.Scene(),fruit=new T.Mesh(new T.SphereGeometry(1,24,16))

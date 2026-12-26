@@ -47,11 +47,13 @@ The street combines Poly Haven’s Asphalt Pit Lane scan with procedural crossin
 
 ## Water, reflections and the lens
 
-[optics.js](../optics.js) mirrors the camera position, direction and rolled up axis across the street, hides the road to avoid feedback and renders the reflected scene. The normal and mirrored views share a shadow map updated before either view draws. Both targets match the drawing buffer and use 4× MSAA when supported. The fallback doubles each target dimension for supersampling.
+[optics.js](../optics.js) mirrors the camera position, direction and rolled up axis across the street, hides the road to avoid feedback and renders the reflected scene. The normal and mirrored views share a shadow map updated before either view draws. Both targets match the drawing buffer and use 4× MSAA when supported.
+
+If either HDR color or depth lacks 4× MSAA, desktop supersamples at twice the width and height. On phones those two oversized buffers could exhaust memory. Both views stay at display size and keep 2× MSAA if both formats support it. A final FXAA pass smooths the combined image, including the water, using one full-size RGBA8 texture without a depth buffer. Only this fallback allocates that texture. The HUD is outside all filters.
 
 [road.js](../road.js) starts each splash at two separated points. Every point contributes a signed surface slope. Where the slopes point the same way, the reflection bends more. Where they oppose one another, it settles. Summing the slopes **before** computing the normal and highlights produces interference. A spatially varying wave speed breaks the circular symmetry. The shader attenuates short waves at a distance and fades them near the shore. [dressing.js](../dressing.js) adds airborne droplets.
 
-The final pass reconstructs distance from depth, keeps focus near the cockroach and softens the foreground, distant scenery and frame edges. A radial lens warp and extra blur during a dash convey speed. The HUD stays outside this pass so the timer and warnings remain readable.
+The lens pass reconstructs distance from depth, keeps focus near the cockroach and softens the foreground, distant scenery and frame edges. A radial lens warp and extra blur during a dash convey speed. The HUD stays outside this pass so the timer and warnings remain readable.
 
 ## Audio and delivery
 
@@ -69,7 +71,7 @@ A browser on a phone closes the page when it takes too much graphics memory, and
 | --- | --- | --- |
 | Pictures | WebP at full size, unpacked on the graphics card | KTX2 copies, packed on the graphics card at 4 or 8 bits a pixel |
 | Pixel ratio | The display's own | At most 1.5 |
-| Smoothing | 4× MSAA | 4× MSAA offscreen |
+| Smoothing | 4× MSAA or supersampling | 4× MSAA or FXAA with up to 2× MSAA |
 | Puddle mirror | Full size | Full size |
 | Shadow map | 2048 | 1024 |
 | Backdrop | A cube made by three.js from the 4096 × 2048 panorama | The same 4096 × 2048 panorama sampled directly |

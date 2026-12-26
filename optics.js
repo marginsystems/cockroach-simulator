@@ -1,4 +1,15 @@
 import * as T from 'three'
+import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
+
+// Color and depth must agree on the sample count. Never supersize both
+// HDR targets on phones. Filter the full-size composite there instead.
+export function smoothing(look,color,depth){
+ const common=n=>color.includes(n)&&depth.includes(n)
+ if(common(look.samples))return {samples:look.samples,scale:1,fxaa:false}
+ if(look.phone)return {samples:common(2)?2:0,scale:1,fxaa:true}
+ return {samples:0,scale:2,fxaa:false}
+}
+
 // Reflect the rolled camera about the street. The water shader flips Y on read.
 export function reflectCamera(camera,mirror,dir){
  mirror.copy(camera);mirror.position.y*=-1
@@ -14,17 +25,15 @@ export function optics(canvas,scene,camera,look){
  renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false
  const gl=renderer.getContext()
- const supports4x=[gl.RGBA16F,gl.DEPTH_COMPONENT24].every(format=>
-   gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES).includes(4))
- const samples=supports4x?look.samples:0
- const scale=supports4x?1:2
+ const counts=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)
+ const {samples,scale,fxaa}=smoothing(look,counts(gl.RGBA16F),counts(gl.DEPTH_COMPONENT24))
  const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
  scene.matrixWorldAutoUpdate=false
  reflection.resolveDepthBuffer=false
  const target=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
  const post=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={frame:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},speed:{value:0},focus:{value:.27},opening:{value:1}}
- const grade=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,vertexShader:`
+ const grade=new T.ShaderMaterial({uniforms,defines:{FILTER_EDGES:fxaa},depthTest:false,depthWrite:false,vertexShader:`
  varying vec2 vUv;
  void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`
  varying vec2 vUv;
@@ -55,14 +64,26 @@ export function optics(canvas,scene,camera,look){
  c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.08);
  c*=1.-.47*smoothstep(.055,.55,r);
  gl_FragColor=vec4(c,1.);
+ #ifdef FILTER_EDGES
+ // FXAA reads perceptual luma. Store display values in a plain RGBA8 buffer.
+ gl_FragColor=sRGBTransferOETF(gl_FragColor);
+ #else
  #include <colorspace_fragment>
+ #endif
  }`})
- post.add(new T.Mesh(new T.PlaneGeometry(2,2),grade))
+ const quad=new T.PlaneGeometry(2,2)
+ post.add(new T.Mesh(quad,grade))
+ const composite=fxaa?new T.WebGLRenderTarget(1,1,{depthBuffer:false}):null
+ const edges=fxaa?new T.Mesh(quad,new T.ShaderMaterial({
+   ...FXAAShader,depthTest:false,depthWrite:false,
+   uniforms:{tDiffuse:{value:composite.texture},resolution:uniforms.pixel}
+ })):null
  function resize(){
  const ratio=Math.min(devicePixelRatio,look.dpr)
  const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
  renderer.setSize(w,h,false);target.setSize(w*scale,h*scale)
  reflection.setSize(Math.ceil(w*scale*look.mirror),Math.ceil(h*scale*look.mirror))
+ composite?.setSize(w,h)
  uniforms.pixel.value.set(1/w,1/h);camera.aspect=w/h;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)
@@ -78,7 +99,8 @@ export function optics(canvas,scene,camera,look){
  try{renderer.setRenderTarget(reflection);renderer.render(scene,mirror)}
  finally{ground.visible=true;renderer.setRenderTarget(null)}
  renderer.setRenderTarget(target);renderer.render(scene,camera)
- renderer.setRenderTarget(null);renderer.render(post,screen)
+ renderer.setRenderTarget(composite);renderer.render(post,screen)
+ if(edges){renderer.setRenderTarget(null);renderer.render(edges,screen)}
  }
  return {renderer,draw,reflection,target}
 }

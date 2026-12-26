@@ -1,7 +1,12 @@
-import {resolve} from 'node:path'
+import {join,resolve} from 'node:path'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {defineConfig} from 'vite'
+
+// The loader looks up URL paths, even when the build runs on Windows.
+export function assetName(file){
+ return file.replaceAll('\\','/').replace(/^public\//,'')
+}
 
 export default defineConfig(({command}) => {
  const pieces=[],manifest={}
@@ -10,8 +15,8 @@ export default defineConfig(({command}) => {
    for(const dir of ['public','scans']){
      for(const path of readdirSync(dir,{recursive:true,withFileTypes:true})){
        if(!path.isFile())continue
-       const file=path.parentPath+'/'+path.name
-       const name=dir==='public'?file.slice(7):file
+       const file=join(path.parentPath,path.name)
+       const name=assetName(file)
        const source=readFileSync(file)
        if(/\.(mp3|txt)$/.test(name)){
          pieces.push({type:'asset',fileName:name,source})

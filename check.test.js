@@ -3,6 +3,15 @@ import {canePose} from './commuter.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
+import {assetName} from './vite.config.js'
+
+test('Windows and POSIX builds use the same asset URLs',()=>{
+ for(const name of ['phone/basis/basis_transcoder.js','phone/basis/basis_transcoder.wasm','phone/textures/food_apple_01_diff_1k.ktx2','scans/london.webp','city.mp3']){
+   const file=name.startsWith('scans/')?name:'public/'+name
+   assert.equal(assetName(file),name)
+   assert.equal(assetName(file.replaceAll('/','\\')),name)
+ }
+})
 
 test('the directional field covers the street, with both canopy shade and direct sun', () => {
   const bytes = readFileSync('public/crossing.bin')
@@ -30,7 +39,9 @@ test('the directional field covers the street, with both canopy shade and direct
 import {gunzipSync} from 'node:zlib'
 for(const [name,file] of Object.entries(JSON.parse(readFileSync('dist/manifest.json')))){
  test(name+' reconstructs byte for byte',()=>{
+   assert.ok(!name.includes('\\'))
    const bytes=Buffer.concat(file.parts.map(([path,length])=>{
+     assert.ok(!path.includes('\\'))
      const part=readFileSync('dist/'+path)
      assert.equal(part.length,length)
      assert.ok(length<=2*1024*1024)
@@ -254,6 +265,9 @@ const glb=path=>{
 test('a computer keeps the full street and a phone downloads only its own copies',()=>{
  const names=Object.keys(JSON.parse(readFileSync('dist/manifest.json')))
  const full=needs(names,false),phone=needs(names,true)
+ for(const file of ['phone/basis/basis_transcoder.js','phone/basis/basis_transcoder.wasm','phone/london.ktx2']){
+   assert.ok(phone.includes(file),file)
+ }
  assert.deepEqual(full,names.filter(n=>!n.startsWith('phone/')))
  for(const big of ['scans/Diffuse.webp','scans/nor_gl.webp','scans/arm.webp','scans/london.webp','light.webp','footwear.glb','civilians.glb','roach.glb','chips.glb']){
    assert.ok(full.includes(big)&&!phone.includes(big))

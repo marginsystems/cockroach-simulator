@@ -19,6 +19,23 @@ const quiet={dodge(){},step(){},splash(){}}
 const walkers=crowd(street,await model('civilians.glb'),file('walk.bin'),blob,quiet,file('rush.bin'),await model('footwear.glb'))
 const rings=street.children.filter(o=>o.geometry?.type==='RingGeometry')
 
+test('edge warning tracks the near landing and clears outside play',()=>{
+ const p=new T.Vector3(0,0,-.73)
+ let seen=false
+ for(let frame=0;frame<600;frame++){
+   walkers.advance(frame/120,p,true,1)
+   const {sign,strength}=walkers.warning
+   if(strength<.35)continue
+   assert.ok(sign===-1||sign===1)
+   assert.ok(rings.some(r=>r.visible&&Math.abs(r.position.x-p.x)<.24&&Math.abs(r.position.z-p.z)<.15))
+   seen=true
+   break
+ }
+ assert.ok(seen)
+ walkers.advance(5,p,false,1)
+ assert.equal(walkers.warning.strength,0)
+})
+
 // Wait, then walk straight on and never look, as far as `stop`, and stand there.
 function blindRun(stage,wait,stop=6.8,seconds=16){
  const p=new T.Vector3(),pace=1+Math.min(.75,(stage-1)*.12),dt=1/120

@@ -284,3 +284,17 @@ test('a phone gets the same shapes, byte for byte, with packed pictures',()=>{
    }
  }
 })
+
+test('phones keep the full panorama, shell maps and reflected target',()=>{
+ const dimensions=(b,offset=0)=>[b.readUInt32LE(offset+20),b.readUInt32LE(offset+24)]
+ assert.deepEqual(dimensions(readFileSync('public/phone/london.ktx2')),[4096,2048])
+ assert.equal(LOOKS.phone.mirror,1)
+ assert.equal(LOOKS.phone.samples,4)
+ const [doc,bin]=glb('public/phone/roach.glb')
+ const {normalTexture,pbrMetallicRoughness:pbr}=doc.materials[0]
+ for(const input of [normalTexture,pbr.baseColorTexture,pbr.metallicRoughnessTexture]){
+   const {source}=doc.textures[input.index].extensions.KHR_texture_basisu
+   const view=doc.bufferViews[doc.images[source].bufferView]
+   assert.deepEqual(dimensions(bin,view.byteOffset),[1024,1024])
+ }
+})

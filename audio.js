@@ -38,18 +38,23 @@ export function soundtrack(){
  const buffers={},loading=new Set(),loops={}
  const decks=Object.fromEntries(Object.entries(dialogue).map(([key,list])=>[key,voiceDeck(key,list)]))
  let context,master,active=false,state,voice,next=0,quietUntil=0,deadline=Infinity,lastReaction=-Infinity
- function start(name,volume,rate=1,loop=false){
+ function start(name,volume,rate=1,loop=false,pan=0){
    if(!active||!buffers[name])return
    const source=context.createBufferSource(),gain=context.createGain()
    source.buffer=buffers[name]
    source.playbackRate.value=rate
    source.loop=loop
-   source.connect(gain).connect(master)
+   source.connect(gain)
+   if(pan&&context.createStereoPanner){
+     const ear=context.createStereoPanner()
+     ear.pan.value=Math.max(-.85,Math.min(.85,pan))
+     gain.connect(ear).connect(master)
+   }else gain.connect(master)
    gain.gain.value=volume
    source.start()
    return {source,gain:gain.gain}
  }
- function play(name,volume,rate){start(name,volume,rate)}
+ function play(name,volume,rate,pan){if(volume>0)start(name,volume,rate,false,pan)}
  function fadeVoice(){
    if(!voice)return
    voice.gain.setTargetAtTime(0,context.currentTime,.025)
@@ -73,6 +78,7 @@ export function soundtrack(){
      master.connect(context.destination)
    }
    active=!active
+   document.querySelector('#sound').setAttribute('aria-pressed',String(active))
    document.querySelector('#waves').setAttribute('d',active?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 10l5 5m0-5-5 5')
    master.gain.value=active?volume.all:0
    if(!active){fadeVoice();return}

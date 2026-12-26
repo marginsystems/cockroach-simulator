@@ -1,21 +1,39 @@
 import * as T from 'three'
+import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
+
+// Color and depth must agree on the sample count. Never supersize both
+// HDR targets on phones. Filter the full-size composite there instead.
+export function smoothing(look,color,depth){
+ const common=n=>color.includes(n)&&depth.includes(n)
+ if(common(look.samples))return {samples:look.samples,scale:1,fxaa:false}
+ if(look.phone)return {samples:common(2)?2:0,scale:1,fxaa:true}
+ return {samples:0,scale:2,fxaa:false}
+}
+
+// Reflect the rolled camera about the street. The water shader flips Y on read.
+export function reflectCamera(camera,mirror,dir){
+ mirror.copy(camera);mirror.position.y*=-1
+ camera.getWorldDirection(dir);dir.y*=-1
+ mirror.up.setFromMatrixColumn(camera.matrixWorld,1)
+ mirror.up.x*=-1;mirror.up.z*=-1
+ mirror.lookAt(dir.add(mirror.position))
+}
+
 export function optics(canvas,scene,camera,look){
  const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance',alpha:false})
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false
  const gl=renderer.getContext()
- const supports4x=[gl.RGBA16F,gl.DEPTH_COMPONENT24].every(format=>
-   gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES).includes(4))
- const samples=supports4x?look.samples:0
- const scale=supports4x||look.phone?1:2
+ const counts=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)
+ const {samples,scale,fxaa}=smoothing(look,counts(gl.RGBA16F),counts(gl.DEPTH_COMPONENT24))
  const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
  scene.matrixWorldAutoUpdate=false
  reflection.resolveDepthBuffer=false
  const target=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
  const post=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={frame:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},speed:{value:0},focus:{value:.27},opening:{value:1}}
- const grade=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,vertexShader:`
+ const grade=new T.ShaderMaterial({uniforms,defines:{FILTER_EDGES:fxaa},depthTest:false,depthWrite:false,vertexShader:`
  varying vec2 vUv;
  void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,fragmentShader:`
  varying vec2 vUv;
@@ -37,6 +55,7 @@ export function optics(canvas,scene,camera,look){
  for(int i=0;i<10;i++){
  float f=float(i)+.5;
  vec2 off=vec2(cos(f*2.4),sin(f*2.4))*(sqrt(.1*f)*blur/1080.);
+ off.x*=pixel.x/pixel.y;
  c+=texture2D(frame,q+off+p*r*speed*(f-5.)*.012).rgb;
  }
  c/=12.;
@@ -45,14 +64,26 @@ export function optics(canvas,scene,camera,look){
  c=mix(vec3(dot(c,vec3(.213,.715,.072))),c,1.08);
  c*=1.-.47*smoothstep(.055,.55,r);
  gl_FragColor=vec4(c,1.);
+ #ifdef FILTER_EDGES
+ // FXAA reads perceptual luma. Store display values in a plain RGBA8 buffer.
+ gl_FragColor=sRGBTransferOETF(gl_FragColor);
+ #else
  #include <colorspace_fragment>
+ #endif
  }`})
- post.add(new T.Mesh(new T.PlaneGeometry(2,2),grade))
+ const quad=new T.PlaneGeometry(2,2)
+ post.add(new T.Mesh(quad,grade))
+ const composite=fxaa?new T.WebGLRenderTarget(1,1,{depthBuffer:false}):null
+ const edges=fxaa?new T.Mesh(quad,new T.ShaderMaterial({
+   ...FXAAShader,depthTest:false,depthWrite:false,
+   uniforms:{tDiffuse:{value:composite.texture},resolution:uniforms.pixel}
+ })):null
  function resize(){
  const ratio=Math.min(devicePixelRatio,look.dpr)
- let w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
+ const w=Math.max(1,Math.round(innerWidth*ratio)),h=Math.max(1,Math.round(innerHeight*ratio))
  renderer.setSize(w,h,false);target.setSize(w*scale,h*scale)
  reflection.setSize(Math.ceil(w*scale*look.mirror),Math.ceil(h*scale*look.mirror))
+ composite?.setSize(w,h)
  uniforms.pixel.value.set(1/w,1/h);camera.aspect=w/h;camera.updateProjectionMatrix()
  }
  resize();addEventListener('resize',resize)
@@ -60,12 +91,16 @@ export function optics(canvas,scene,camera,look){
  function draw(ground,focus,opening,speed){
  uniforms.focus.value=focus;uniforms.opening.value=opening;uniforms.speed.value=speed
  camera.updateProjectionMatrix();camera.updateMatrixWorld()
- mirror.copy(camera);mirror.position.y*=-1
- camera.getWorldDirection(dir);dir.y*=-1;mirror.up.set(0,1,0);mirror.lookAt(dir.add(mirror.position))
+ reflectCamera(camera,mirror,dir)
  scene.updateMatrixWorld()
- ground.visible=false;renderer.setRenderTarget(reflection);renderer.render(scene,mirror)
- ground.visible=true;renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(target);renderer.render(scene,camera)
- renderer.setRenderTarget(null);renderer.render(post,screen)
+ // Both views use this frame's foot positions for the shadow pass.
+ renderer.shadowMap.needsUpdate=true
+ ground.visible=false
+ try{renderer.setRenderTarget(reflection);renderer.render(scene,mirror)}
+ finally{ground.visible=true;renderer.setRenderTarget(null)}
+ renderer.setRenderTarget(target);renderer.render(scene,camera)
+ renderer.setRenderTarget(composite);renderer.render(post,screen)
+ if(edges){renderer.setRenderTarget(null);renderer.render(edges,screen)}
  }
  return {renderer,draw,reflection,target}
 }

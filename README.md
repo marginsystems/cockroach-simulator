@@ -17,11 +17,14 @@ Open Web Arcade also lists other [open-source Three.js games](https://openwebarc
 
 Watch the orange outlines. Each one shows where a nearby shoe will land, stays while it stands there and fades as the heel lifts. Touching a marked shoe is as deadly as being under it, so wait for the ring to fade, then slip through the gap. Save your dash for water or the last few centimetres to the apple. A close call instantly recharges it.
 
-The crowd gets faster after each crossing. At the apple you can go on to the next one or run the same one again to beat your time. The game keeps a separate best time for each stage, and how close your best run came before the first win, when browser storage is available. On Open Web Arcade every crossing also has its own leaderboard of best times.
+The crowd gets faster after each crossing. At the apple you can go on to the next one or run the same one again to beat your time. On your next visit, use the arrows on the title screen to pick a crossing you've unlocked. The game remembers your progress when browser storage is available. Each crossing has its own leaderboard on Open Web Arcade.
+
+**Race your best.** The nine gold marks track the lanes you've reached. Set a best time and a white tick will race you along the bar on your next attempt. Each time you reach a lane, the game shows how much time you've gained or lost. An older record still counts and gets its first set of splits when you beat it.
 
 | Action | Keyboard |
 | --- | --- |
 | Start, retry or continue | Enter |
+| Restart this crossing | R |
 | Move | WASD or arrow keys |
 | Dash | Space |
 | Jump | J |
@@ -29,7 +32,9 @@ The crowd gets faster after each crossing. At the apple you can go on to the nex
 | Pause or resume | Escape or P |
 | Toggle sound | M |
 
-On a touchscreen, steer with the left stick and tap **Jump** or **Dash**. Use the on-screen buttons to pause or enable sound. The game starts muted.
+On a touchscreen, steer with the left stick and tap **Jump** or **Dash**. Watch the dash button refill. The camera, pause and sound buttons are at the top. The game starts muted.
+
+With a standard gamepad, steer with the left stick or D-pad. Use **A** to confirm or jump, **X** to dash, **Y** to switch views and **Start** to pause. Press **X** on the pause or win screen to replay the same crossing.
 
 Phones and tablets load [a lighter copy of the street](docs/engineering.md#phones-and-tablets), because their browsers close a page that needs too much graphics memory.
 

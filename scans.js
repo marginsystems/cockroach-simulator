@@ -76,7 +76,11 @@ launch({
  canvas:document.querySelector('#world'),
  download,
  game:signal=>renderer(rendererURL,signal),
- report:message=>{label.textContent=message},
+ report:message=>{
+   label.textContent=message
+   const percent=message.match(/(\d+)%/)
+   label.parentElement.style.setProperty('--loaded',percent?Number(percent[1])/100:1)
+ },
  failed(error){
    console.error(error)
    const play=document.querySelector('#play')

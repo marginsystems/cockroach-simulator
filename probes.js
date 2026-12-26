@@ -19,7 +19,26 @@ export async function loadProbes(url) {
   return {streetDirection: grid(0), streetColor: grid(bytesPerGrid)}
 }
 
-export function lightActors(scene, probes) {
+// Like Midnight Snack's foreground cutaway, open a small, feathered window
+// between the lens and the player. Keep impacts, shadows and reflections intact.
+function clearView(shader, sightline) {
+  shader.uniforms.sightline = sightline
+  shader.fragmentShader = 'uniform vec4 sightline;\n' + shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>', `
+    #include <clipping_planes_fragment>
+    if (sightline.w > 0.0 && cameraPosition.y > 0.0) {
+      vec3 line = mat3(viewMatrix) * (sightline.xyz - cameraPosition);
+      float along = dot(-vViewPosition, line) / max(dot(line,line), .00001);
+      if (along < .965) {
+        float radius = sightline.w * max(.22,along) * smoothstep(.035,.23,1.0-along);
+        float r = length(-vViewPosition - along * line);
+        float noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+        if (r < radius * (.72 + noise * .45)) discard;
+      }
+    }`)
+}
+
+export function lightActors(scene, probes, sightline) {
   const configured = new Set()
   scene.traverse(object => {
     if (!object.isSkinnedMesh && !object.isInstancedMesh && !object.userData.streetLight) return
@@ -28,9 +47,11 @@ export function lightActors(scene, probes) {
     configured.add(material)
     const previous = material.onBeforeCompile
     const key = material.customProgramCacheKey()
-    material.customProgramCacheKey = () => key + '|crossing-light'
+    const open = object.userData.pedestrian && sightline
+    material.customProgramCacheKey = () => key + '|crossing-light' + (open ? '|clear-view' : '')
     material.onBeforeCompile = function (shader, renderer) {
       previous.call(this, shader, renderer)
+      if (open) clearView(shader, sightline)
       Object.assign(shader.uniforms, probes)
       shader.fragmentShader = `
         uniform highp sampler3D streetDirection;

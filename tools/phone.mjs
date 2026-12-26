@@ -18,13 +18,12 @@ const street={
  nor_gl:{from:'scans/nor_gl.webp',size:1536,fine:true},
  arm:{from:'scans/arm.webp',size:1024},
  light:{from:'public/light.webp',size:1024,fine:true},
- // The road covers everything below the horizon. Seen from afar only at one size, so it needs no smaller ones.
- london:{from:'scans/london.webp',size:4096,color:true,rows:1088/2048,single:true}
+ london:{from:'scans/london.webp',size:4096,color:true,single:true}
 }
 const sizes={
  footwear:{color:1024,normal:512,surface:512},
  civilians:{color:1024,normal:512,surface:512},
- roach:{color:1024,normal:1024,surface:512},
+ roach:{color:1024,normal:1024,surface:1024},
  chips:{color:1024,normal:512,surface:512},
  food_apple_01:{color:1024,normal:512,surface:512},
  can_rusted:{color:1024,normal:512,surface:512},
@@ -33,14 +32,13 @@ const sizes={
 }
 
 let count=0
-async function pack(bytes,{size,fine,color,rows=1,single,flip}){
+async function pack(bytes,{size,fine,color,single,flip}){
  const source=sharp(bytes),{width,height}=await source.metadata(),scale=Math.min(1,size/Math.max(width,height))
  const png=join(scratch,++count+'.png'),ktx=join(scratch,count+'.ktx2')
  const even=n=>Math.max(4,Math.round(n/4)*4)
- await sharp(await source.extract({left:0,top:0,width,height:Math.round(height*rows)}).png({compressionLevel:1}).toBuffer())
-   .resize(even(width*scale),even(height*rows*scale),{fit:'fill'}).png({compressionLevel:1}).toFile(png)
+ await source.resize(even(width*scale),even(height*scale),{fit:'fill'}).png({compressionLevel:1}).toFile(png)
  execFileSync('basisu',['-ktx2',...(single?[]:['-mipmap']),...(color?[]:['-linear']),...(flip?['-y_flip']:[]),
-   ...(fine?['-uastc','-uastc_level','2','-uastc_rdo_l','1','-ktx2_no_zstandard']:['-etc1s','-q','255','-comp_level','4']),
+   ...(fine?['-uastc','-uastc_level','2','-uastc_rdo_l','1','-ktx2_no_zstandard']:['-q','255','-comp_level','4']),
    '-file',png,'-output_file',ktx],{stdio:'ignore'})
  return readFileSync(ktx)
 }

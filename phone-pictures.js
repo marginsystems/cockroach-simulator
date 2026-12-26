@@ -6,13 +6,11 @@ export const pictures=(renderer,manager)=>
  new KTX2Loader(manager).setTranscoderPath('./phone/basis/').setWorkerLimit(3).detectSupport(renderer)
 
 // three.js would turn the wide backdrop into a cube six times its size. This reads the wide picture itself.
-// The copy ends just below the horizon, where the road begins.
 export function backdrop(scene,map){
  map.wrapS=T.RepeatWrapping
- const {width,height}=map.image
  const sky=new T.Mesh(new T.BoxGeometry(2,2,2),new T.ShaderMaterial({
    side:T.BackSide,depthTest:false,depthWrite:false,
-   uniforms:{map:{value:map},turn:{value:scene.backgroundRotation.y},bright:{value:scene.backgroundIntensity},part:{value:height/(width/2)}},
+   uniforms:{map:{value:map},turn:{value:scene.backgroundRotation.y},bright:{value:scene.backgroundIntensity}},
    vertexShader:`
    varying vec3 way;
    uniform float turn;
@@ -25,10 +23,10 @@ export function backdrop(scene,map){
    #include <common>
    varying vec3 way;
    uniform sampler2D map;
-   uniform float bright,part;
+   uniform float bright;
    void main(){
      vec2 at=equirectUv(normalize(way));
-     gl_FragColor=vec4(texture2D(map,vec2(at.x,1.-(1.-at.y)/part)).rgb*bright,1.);
+     gl_FragColor=vec4(texture2D(map,at).rgb*bright,1.);
    }`
  }))
  sky.frustumCulled=false;sky.renderOrder=-1

@@ -16,8 +16,11 @@ export function dress(scene,assets,shadow){
  obj.position.set(x-(box.min.x+box.max.x)*scale/2,-box.min.y*scale,z-(box.min.z+box.max.z)*scale/2)
  obj.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true}})
  scene.add(obj)
+ obj.updateMatrixWorld(true)
+ obj.traverse(m=>{m.matrixAutoUpdate=false})
  let sh=shadow((box.max.x-box.min.x)*scale*1.48,(box.max.z-box.min.z)*scale*1.48,.83)
  sh.position.set(x,.0007,z)
+ sh.updateMatrixWorld(true);sh.matrixAutoUpdate=false
  return obj
  }
  put(apple,0,-6.91,appleHeight,.5,.39)
@@ -36,7 +39,7 @@ export function dress(scene,assets,shadow){
  m.scale.set(r,r*.61,r*1.24);m.rotation.set(random(),random()*6,0);m.position.set(x,-.00015,z);m.updateMatrix();grit.setMatrixAt(i,m.matrix)
  grit.setColorAt(i,new T.Color().setHSL(.064+random()*.05,.06+random()*.21,.055+random()*.18))
  }
- grit.castShadow=grit.receiveShadow=true;scene.add(grit)
+ grit.castShadow=grit.receiveShadow=true;grit.updateMatrix();grit.matrixAutoUpdate=false;scene.add(grit)
  chips.updateMatrixWorld(true)
  chips.traverse(o=>{
  if(!o.isMesh)return
@@ -50,12 +53,12 @@ export function dress(scene,assets,shadow){
  const factor=.35+random()*.84
  m.position.set(x,sz.y*sc*factor*.32,z);m.rotation.set(0,random()*6.28,0);m.scale.setScalar(factor);m.updateMatrix();litter.setMatrixAt(j,m.matrix)
  }
- litter.castShadow=litter.receiveShadow=true;scene.add(litter)
+ litter.castShadow=litter.receiveShadow=true;litter.updateMatrix();litter.matrixAutoUpdate=false;scene.add(litter)
  })
 }
 export function waterFX(scene){
  const drops=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0xc6e1e8,metalness:.45,roughness:.09,transparent:true,opacity:.79}),220)
- drops.frustumCulled=false;drops.count=0;scene.add(drops)
+ drops.frustumCulled=false;drops.count=0;drops.visible=false;drops.updateMatrix();drops.matrixAutoUpdate=false;scene.add(drops)
  const particles=[],obj=new T.Object3D()
  return {burst(x,z,large,sign=1,width=.045,roll=false){
  for(let i=0;i<(large?(roll?24:38):15);i++){
@@ -73,6 +76,11 @@ export function waterFX(scene){
  if(p.y<0||drops.count>=220){particles.splice(i,1);continue}
  obj.position.set(p.x,p.y,p.z);obj.scale.set(p.r,p.r*(1+Math.abs(p.vy)),p.r);obj.updateMatrix();drops.setMatrixAt(drops.count++,obj.matrix)
  }
- drops.instanceMatrix.needsUpdate=true
+ drops.visible=drops.count>0
+ if(drops.count>0){
+   drops.instanceMatrix.clearUpdateRanges()
+   drops.instanceMatrix.addUpdateRange(0,drops.count*16)
+   drops.instanceMatrix.needsUpdate=true
+ }
  }}
 }

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {colors} from './remix.config.js'
 
 const V=T.Vector3,Q=T.Quaternion
@@ -7,16 +8,70 @@ const V=T.Vector3,Q=T.Quaternion
 function material(color,roughness=.8,metalness=0){
  return new T.MeshStandardMaterial({color,roughness,metalness})
 }
+function merge(parts){
+ const geo=mergeGeometries(parts)
+ for(const p of parts)p.dispose()
+ return geo
+}
 function part(parent,geometry,mat,x,y,z){
  const item=new T.Mesh(geometry,mat)
  item.position.set(x,y,z)
+ item.updateMatrix()
+ item.matrixAutoUpdate=false
  item.castShadow=item.receiveShadow=true
  item.userData.streetLight=true
  parent.add(item)
  return item
 }
 
+let suitShared,stickShared
+function getSuitShared(){
+ if(suitShared)return suitShared
+ const box=(w,h,d,r,x,y,z)=>new RoundedBoxGeometry(w,h,d,2,r).translate(x,y,z)
+ const edgeParts=[
+   box(.122,.013,.435,.005,0,-.134,0),
+   box(.025,.023,.147,.01,0,0,0)
+ ]
+ const brassParts=[]
+ for(const side of [-1,1]){
+   edgeParts.push(
+     box(.022,.079,.018,.006,0,-.04,side*.066),
+     box(.13,.306,.021,.007,0,-.224,side*.132),
+     box(.111,.02,.056,.006,0,-.374,side*.174)
+   )
+   brassParts.push(
+     box(.044,.019,.037,.004,0,-.073,side*.066),
+     box(.136,.048,.03,.005,0,-.136,side*.132)
+   )
+ }
+ return suitShared={
+   upperArm:merge([new T.CylinderGeometry(.061,.077,.26+.035,16).translate(0,.26*.5,0),new T.SphereGeometry(.077,16,10)]),
+   forearm:merge([new T.CylinderGeometry(.045,.063,.234+.035,16).translate(0,.234*.5,0),new T.SphereGeometry(.063,16,10)]),
+   cuff:new T.CylinderGeometry(.042,.044,.025,16),
+   hide:new RoundedBoxGeometry(.118,.305,.436,2,.019),
+   edgeGeo:merge(edgeParts),
+   brassGeo:merge(brassParts),
+   white:material(0xe5e5e3),
+   edgeMat:material(0x301a13,.45),
+   brassMat:material(0xe3ab58,.27,.78)
+ }
+}
+function getStickShared(){
+ if(stickShared)return stickShared
+ const handle=new T.CatmullRomCurve3([new V(0,-.028,0),new V(0,.004,.034),
+   new V(0,.01,.067),new V(0,.024,.012),new V(0,.022,-.075),new V(0,-.007,-.094)])
+ return stickShared={
+   walnutGeo:merge([new T.CylinderGeometry(.014,.01,1,14).translate(0,-.5,0),new T.TubeGeometry(handle,24,.017,10,false)]),
+   brassGeo:merge([new T.CylinderGeometry(.015,.015,.032,16).translate(0,-.046,0),new T.CylinderGeometry(.012,.013,.018,16).translate(0,-.949,0)]),
+   rubberGeo:new T.CylinderGeometry(.015,.019,.042,16),
+   walnutMat:material(0x5f2f17,.36),
+   brassMat:material(0xad793b,.3,.72),
+   rubberMat:material(0x221e1d)
+ }
+}
+
 export function suit(model,second=false){
+ const shared=getSuitShared()
  const cloth=colors.suits[+second]
  const shirt=model.getObjectByName('Shirt')
  const jacket=shirt.material=material(cloth)
@@ -37,14 +92,12 @@ export function suit(model,second=false){
    `)
  }
  model.getObjectByName('Trousers').material=material(colors.suitTrousers[+second])
- const wool=material(cloth),white=material(0xe5e5e3)
+ const wool=material(cloth)
  for(const side of ['R','L']){
-   for(const [bone,length,r1,r2] of [['upper_arm',.26,.077,.061],['forearm',.234,.063,.045]]){
-     const limb=model.getObjectByName('DEF-'+bone+side)
-     part(limb,new T.CylinderGeometry(r2,r1,length+.035,16),wool,0,length*.5,0)
-     part(limb,new T.SphereGeometry(r1,16,10),wool,0,0,0)
-     if(bone==='forearm')part(limb,new T.CylinderGeometry(.042,.044,.025,16),white,0,.254,0)
-   }
+   part(model.getObjectByName('DEF-upper_arm'+side),shared.upperArm,wool,0,0,0)
+   const lower=model.getObjectByName('DEF-forearm'+side)
+   part(lower,shared.forearm,wool,0,0,0)
+   part(lower,shared.cuff,shared.white,0,.254,0)
  }
  // Fold the existing finger chains around the handle.
  for(const finger of ['index','middle','ring','pinky']){
@@ -55,18 +108,10 @@ export function suit(model,second=false){
  const bag=new T.Group()
  bag.name='Briefcase'
  model.add(bag)
- const hide=material(colors.briefcases[+second],.44),edge=material(0x301a13,.45),brass=material(0xe3ab58,.27,.78)
- const box=(w,h,d,r,m,x,y,z)=>part(bag,new RoundedBoxGeometry(w,h,d,2,r),m,x,y,z)
- box(.118,.305,.436,.019,hide,0,-.225,0)
- box(.122,.013,.435,.005,edge,0,-.134,0)
- box(.025,.023,.147,.01,edge,0,0,0)
- for(const side of [-1,1]){
-   box(.022,.079,.018,.006,edge,0,-.04,side*.066)
-   box(.044,.019,.037,.004,brass,0,-.073,side*.066)
-   box(.13,.306,.021,.007,edge,0,-.224,side*.132)
-   box(.136,.048,.03,.005,brass,0,-.136,side*.132)
-   box(.111,.02,.056,.006,edge,0,-.374,side*.174)
- }
+ const hide=material(colors.briefcases[+second],.44)
+ part(bag,shared.hide,hide,0,-.225,0)
+ part(bag,shared.edgeGeo,shared.edgeMat,0,0,0)
+ part(bag,shared.brassGeo,shared.brassMat,0,0,0)
 }
 
 // Keep the carrying arm long while the free arm follows the captured run.
@@ -115,17 +160,13 @@ export function canePose(cycle){
 }
 
 export function walkingStick(model){
+ const shared=getStickShared()
  const stick=new T.Group()
  stick.name='WalkingStick'
  model.add(stick)
- const walnut=material(0x5f2f17,.36),brass=material(0xad793b,.3,.72),rubber=material(0x221e1d)
- part(stick,new T.CylinderGeometry(.014,.01,1,14),walnut,0,-.5,0)
- part(stick,new T.CylinderGeometry(.015,.015,.032,16),brass,0,-.046,0)
- part(stick,new T.CylinderGeometry(.012,.013,.018,16),brass,0,-.949,0)
- part(stick,new T.CylinderGeometry(.015,.019,.042,16),rubber,0,-.979,0)
- const handle=new T.CatmullRomCurve3([new V(0,-.028,0),new V(0,.004,.034),
-   new V(0,.01,.067),new V(0,.024,.012),new V(0,.022,-.075),new V(0,-.007,-.094)])
- part(stick,new T.TubeGeometry(handle,24,.017,10,false),walnut,0,0,0)
+ part(stick,shared.walnutGeo,shared.walnutMat,0,0,0)
+ part(stick,shared.brassGeo,shared.brassMat,0,0,0)
+ part(stick,shared.rubberGeo,shared.rubberMat,0,-.979,0)
  for(const finger of ['index','middle','ring','pinky']){
    for(const joint of ['01','02','03']){
      model.getObjectByName('DEF-f_'+finger+joint+'R').rotateX(joint==='01'?.62:1.02)

@@ -30,6 +30,7 @@ export function backdrop(scene,map){
    }`
  }))
  sky.frustumCulled=false;sky.renderOrder=-1
+ sky.updateMatrix();sky.matrixAutoUpdate=false
  scene.add(sky)
 }
 

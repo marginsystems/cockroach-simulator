@@ -3,7 +3,11 @@ import {puddles as pools} from './remix.config.js'
 export {pools}
 export const wet=(x,z)=>{
  const edge=.042*Math.sin(x*61+Math.sin(z*48))+.064*Math.cos(z*39+Math.sin(x*50))
- return pools.some(([a,b,w,h])=>Math.hypot((x-a)/w,(z-b)/h)+edge<.99)
+ for(let i=0;i<pools.length;i++){
+   const p=pools[i]
+   if(Math.hypot((x-p[0])/p[2],(z-p[1])/p[3])+edge<.99)return true
+ }
+ return false
 }
 export function street(scene,images,reflection){
  const [map,norm,arm,light]=images
@@ -17,15 +21,22 @@ export function street(scene,images,reflection){
  function clipMirror(camera){
    const e=camera.matrixWorld.elements,p=camera.projectionMatrix.elements
    const horizon=e[5]>0?(e[9]+Math.abs(e[1])/p[0])*p[5]/e[5]:1
-   strength.fill(0)
-   for(let i=0;i<active.value;i++){
-     const wave=packed[i]
-     for(const [j,[x,z,w,h]] of pools.entries()){
-       if(Math.hypot((wave.x-x)/w,(wave.y-z)/h)<1.15)
-         strength[j]+=.145*Math.exp(-1.9*(clock.value-wave.z))
+   let maxStrength=0
+   if(active.value>0){
+     strength.fill(0)
+     for(let i=0;i<active.value;i++){
+       const wave=packed[i]
+       const decay=.145*Math.exp(-1.9*(clock.value-wave.z))
+       for(let j=0;j<pools.length;j++){
+         const pool=pools[j]
+         if(Math.hypot((wave.x-pool[0])/pool[2],(wave.y-pool[1])/pool[3])<1.15){
+           const s=strength[j]+=decay
+           if(s>maxStrength)maxStrength=s
+         }
+       }
      }
    }
-   const margin=.31*(.003+Math.max(...strength))
+   const margin=.31*(.003+maxStrength)
    const y=T.MathUtils.clamp(Math.floor((.5-.5*horizon-margin)*reflection.height)-4,0,reflection.height)
    reflection.scissorTest=true
    reflection.scissor.set(0,y,reflection.width,reflection.height-y)
@@ -107,7 +118,7 @@ export function street(scene,images,reflection){
  }
  #include <opaque_fragment>`)
  }
- const plane=new T.Mesh(new T.PlaneGeometry(60,60),base);plane.rotation.x=-Math.PI/2;plane.renderOrder=5;plane.receiveShadow=true;scene.add(plane)
+ const plane=new T.Mesh(new T.PlaneGeometry(60,60),base);plane.rotation.x=-Math.PI/2;plane.renderOrder=5;plane.receiveShadow=true;plane.updateMatrix();plane.matrixAutoUpdate=false;scene.add(plane)
  return {plane,clipMirror,update(t,w,h){clock.value=t;res.value.set(w,h)
    active.value=0
    for(const ring of rings)if(t-ring.z<1.2)packed[active.value++].copy(ring)

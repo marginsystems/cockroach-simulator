@@ -20,11 +20,11 @@ const $=selector=>document.querySelector(selector),V=T.Vector3,clamp=T.MathUtils
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.004,65)
 let display
 const sound=soundtrack()
-const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
 export async function load(asset,signal,look){
  try{display=optics($('#world'),scene,camera,look)}
  catch(cause){throw new Error('Could not start WebGL 2',{cause})}
  $('#sound').onclick=sound.toggle
+ const loader=new GLTFLoader(new T.LoadingManager()).setMeshoptDecoder(MeshoptDecoder)
  loader.manager.setURLModifier(asset)
  const small=look.phone&&phone
  const model=async name=>{
@@ -32,30 +32,35 @@ export async function load(asset,signal,look){
    if(!response.ok)throw new Error('Missing '+name)
    const parsed=await loader.parseAsync(await response.arrayBuffer(),'./')
    // The parser holds on to the whole file.
-   return small?{scene:parsed.scene,animations:parsed.animations}:parsed
+   return {scene:parsed.scene,animations:parsed.animations}
  }
  const textures=small?small.pictures(display.renderer,loader.manager):new T.TextureLoader()
  if(small)loader.setKTX2Loader(textures)
  const picture=name=>textures.loadAsync(asset(small?'./phone/'+name.replace('scans/','')+'.ktx2':'./'+name+'.webp'))
- const values=await Promise.all([
-   loadProbes(asset('./crossing.bin')),
-   ...['scans/Diffuse','scans/nor_gl','scans/arm','light','scans/london'].map(picture),
-   new HDRLoader().loadAsync(asset('./sky.hdr')),
-   model('roach.glb'),model('civilians.glb'),model('footwear.glb'),
-   fetch(asset('./walk.bin')).then(r=>{
-     if(!r.ok)throw new Error('Walk data unavailable')
-     return r.arrayBuffer()
-   }),
-   fetch(asset('./rush.bin')).then(r=>{if(!r.ok)throw Error('Run data unavailable');return r.arrayBuffer()}),
-   model('chips.glb'),
-   ...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k=>model(k+'.gltf'))
- ])
+ let values
+ try{
+   values=await Promise.all([
+     loadProbes(asset('./crossing.bin')),
+     ...['scans/Diffuse','scans/nor_gl','scans/arm','light','scans/london'].map(picture),
+     new HDRLoader().loadAsync(asset('./sky.hdr')),
+     model('roach.glb'),model('civilians.glb'),model('footwear.glb'),
+     fetch(asset('./walk.bin')).then(r=>{
+       if(!r.ok)throw new Error('Walk data unavailable')
+       return r.arrayBuffer()
+     }),
+     fetch(asset('./rush.bin')).then(r=>{if(!r.ok)throw Error('Run data unavailable');return r.arrayBuffer()}),
+     model('chips.glb'),
+     ...['food_apple_01','can_rusted','trashbag','street_lamp_01'].map(k=>model(k+'.gltf'))
+   ])
+ }finally{
+   if(small)textures.dispose()
+   asset.release?.()
+ }
  signal.throwIfAborted()
  if(display.renderer.getContext().isContextLost())throw Error("WebGL context lost")
- if(small)textures.dispose()
- start(values,look,small)
+ await start(values,look,small,signal)
 }
-function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rush,...props],look,small){
+async function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rush,...props],look,small,signal){
  sky.mapping=hdr.mapping=T.EquirectangularReflectionMapping
  sky.colorSpace=T.SRGBColorSpace
  scene.environment=small?small.skylight(display.renderer,hdr):hdr;scene.environmentIntensity=light.glow;scene.backgroundIntensity=light.sky
@@ -68,11 +73,14 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5,near:.15,far:11})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.00085;sun.shadow.bias=-.00014;sun.shadow.radius=2
- scene.add(sun,sun.target,new T.HemisphereLight(0xb6d6ff,0xbba094,.59))
+ const hemi=new T.HemisphereLight(0xb6d6ff,0xbba094,.59)
+ hemi.updateMatrix();hemi.matrixAutoUpdate=false
+ scene.add(sun,sun.target,hemi)
  const road=street(scene,[map,norm,arm,bake],display.reflection),shadow=shadows(scene),water=waterFX(scene)
  dress(scene,props.map(o=>o.scene),shadow)
  const p=new V(),body=new T.Group(),bug=insect.scene
  body.add(bug);scene.add(body);bug.scale.setScalar(player.size);bug.position.set(0,.0006,.016)
+ bug.updateMatrix();bug.matrixAutoUpdate=false
  bug.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.material.metalness=.08;m.material.roughness=.82;m.material.color.setRGB(...player.tint)
  m.material.onBeforeCompile=s=>{
  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
@@ -98,7 +106,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  const controls=gamepad(),hud=crossingHUD(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const view=[...cameras[0],.011,.132]
  let race,best,notice='',viewUntil=0
- const target=new V(),eye=new V(),fruit=new V(0,.17,-finish),apple=new V(0,0,-finish),from=new V(),nibble=new V()
+ const target=new V(),eye=new V(),fruit=new V(0,.17,-finish),apple=new V(0,0,-finish),from=new V(),nibble=new V(),markerPoint=new V()
  const fx={
    dodge(){
      if(elapsed-bonus>.65){bonus=elapsed;nearMisses++;cool=0}
@@ -150,9 +158,9 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  $('#prev').onclick=()=>choose(-1)
  $('#next').onclick=()=>choose(1)
  // Pointer ids can be negative on an iPhone, so null means that no finger holds the stick.
- const pad=$('#stick')
- let finger=null
- function letGo(){finger=null;stick.set(0,0);pad.firstChild.style.transform=''}
+ const pad=$('#stick'),knob=pad.firstChild,world=$('#world')
+ let finger=null,padRect=null
+ function letGo(){finger=null;padRect=null;stick.set(0,0);knob.style.transform=''}
  const title=([white,gold])=>white+'<em>'+gold+'</em>'
  function screen(next){
  state=next;const playing=state==='play'
@@ -228,9 +236,10 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  $('#maker').onclick=e=>{if(window.OWA?.open){e.preventDefault();OWA.open(e.currentTarget.href)}}
  // A click with a pointer leaves no button focused, or the next key would light it up in the middle of a run.
  addEventListener('click',e=>{if(e.detail)document.activeElement?.blur()})
- addEventListener('pointerdown',()=>hud.controller(false))
+ addEventListener('pointerdown',()=>{sound.resume();hud.controller(false)})
  addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.code!=='KeyM')sound.resume()
  hud.controller(false)
  if(['Space','Enter'].includes(e.code)&&e.target.matches?.('button,a')){
    if(e.repeat)e.preventDefault()
@@ -253,22 +262,25 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  // A phone does not always say blur when the game goes out of sight.
  function away(){keys.clear();controls.reset();letGo();if(state==='play')screen('pause')}
  addEventListener('blur',away)
- document.addEventListener('visibilitychange',()=>{if(document.hidden)away()})
  addEventListener('contextmenu',e=>{if(e.pointerType==='touch')e.preventDefault()})
  function steer(e){
- const r=pad.getBoundingClientRect(),half=r.width/2,reach=half*.76
+ const r=padRect??=pad.getBoundingClientRect()
+ if(!r.width)return
+ const half=r.width/2,reach=half*.76
  stick.set((e.clientX-r.left-half)/reach,(e.clientY-r.top-half)/reach).clampLength(0,1)
- pad.firstChild.style.transform='translate('+stick.x*reach+'px,'+stick.y*reach+'px)'
+ knob.style.transform='translate('+stick.x*reach+'px,'+stick.y*reach+'px)'
  }
  // A touch can hit the canvas while the HUD is fading back in after a
  // restart. Give the stick a small margin for a thumb landing on its rim.
  addEventListener('pointerdown',e=>{
    if(finger!==null||state!=='play')return
+   let r=null
    if(!pad.contains(e.target)){
-     if(e.pointerType!=='touch'||e.target!==$('#world'))return
-     const r=pad.getBoundingClientRect()
+     if(e.pointerType!=='touch'||e.target!==world)return
+     r=pad.getBoundingClientRect()
      if(!r.width||Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)>r.width/2+12)return
    }
+   padRect=r??pad.getBoundingClientRect()
    finger=e.pointerId;pad.setPointerCapture(finger);steer(e)
  })
  pad.onpointermove=e=>{if(e.pointerId===finger)steer(e)}
@@ -344,6 +356,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  }
  }
  
+ const hudState={p,remaining:0,elapsed:0,cool:0,bonus:0,race:null,best:null,first:false,wet:false,point:markerPoint,warning:walkers.warning,notice:''}
  function render(){
  const intro=state==='intro',moving=state==='play'&&velocity.length()>.04
  sound.update(moving&&!p.y,state==='arrive'?'won':state)
@@ -354,8 +367,8 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  body.rotation.set(-vertical*.18,heading,0,'YXZ')
  contact.material.opacity=.95*Math.exp(-p.y*21)
  contact.position.set(p.x,.00065,p.z);contact.rotation.y=heading
- rim.position.copy(p).add(new V(.07,.08,-.049))
- sun.target.position.copy(p);sun.position.copy(p).add(new V(-2.9,3.65,-4.5))
+ rim.position.set(p.x+.07,p.y+.08,p.z-.049)
+ sun.target.position.copy(p);sun.position.set(p.x-2.9,p.y+3.65,p.z-4.5)
  road.update(t,display.target.width,display.target.height)
  if(intro){
  const a=.28+.105*Math.sin(t*.29)
@@ -363,7 +376,7 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  target.set(innerWidth>innerHeight?-.054:0,innerWidth>innerHeight?.024:.111,.008)
  camera.fov=innerWidth>innerHeight?48:74
  }else{
- const [height,back,fov,aim,ahead]=view,kick=reduced.matches?0:boost
+ const height=view[0],back=view[1],fov=view[2],aim=view[3],ahead=view[4],kick=reduced.matches?0:boost
  const bob=reduced.matches?0:Math.sin(t*150)*shake+(moving?.0012*Math.sin(t*34):0)
  eye.set(p.x-angle,height+p.y*.74+reveal*.104+bob,p.z+back+kick*.12-reveal*.046)
  target.set(p.x+angle*.63+hitSide*.049*reveal,aim+p.y*.55,p.z-ahead*(1-reveal)+velocity.y*.031)
@@ -391,12 +404,50 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  road.clipMirror(camera)
  display.draw(road.plane,camera.position.distanceTo(p),intro?1:0,reduced.matches?0:boost*4.5)
  if(state==='play'){
- hud.update({p,remaining:Math.hypot(p.x,p.z+finish),elapsed,cool,bonus,race,best,
-   first:stage===1&&!record,wet:wasWet,point:fruit.clone().project(camera),
-   warning:walkers.warning,notice:elapsed<viewUntil?notice:''})
+ hudState.remaining=Math.hypot(p.x,p.z+finish)
+ hudState.elapsed=elapsed;hudState.cool=cool;hudState.bonus=bonus
+ hudState.race=race;hudState.best=best;hudState.first=stage===1&&!record
+ hudState.wet=wasWet;markerPoint.copy(fruit).project(camera)
+ hudState.notice=elapsed<viewUntil?notice:''
+ hud.update(hudState)
  }
+ }
+ let raf=0,lost=false,dirtyResize=false,disposed=false
+ function schedule(){
+   if(raf||document.hidden||lost||disposed)return
+   stamp=performance.now()
+   raf=requestAnimationFrame(loop)
+ }
+ function halt(){
+   if(!raf)return
+   cancelAnimationFrame(raf)
+   raf=0
+ }
+ function disposeScene(){
+   const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set()
+   const collect=root=>root.traverse(o=>{
+     if(o.geometry)geometries.add(o.geometry)
+     if(o.isSkinnedMesh&&o.skeleton)skeletons.add(o.skeleton)
+     const list=Array.isArray(o.material)?o.material:o.material?[o.material]:[]
+     for(const m of list){
+       materials.add(m)
+       for(const v of Object.values(m))if(v?.isTexture)textures.add(v)
+       if(m.uniforms)for(const u of Object.values(m.uniforms))if(u?.value?.isTexture)textures.add(u.value)
+     }
+   })
+   collect(scene)
+   walkers.forEachModel(collect)
+   for(const tex of [scene.environment,scene.background,probes.streetDirection.value,probes.streetColor.value,bake,sky]){
+     if(tex?.isTexture)textures.add(tex)
+   }
+   for(const s of skeletons)s.dispose()
+   for(const g of geometries)g.dispose()
+   for(const m of materials)m.dispose()
+   for(const tex of textures)tex.dispose()
  }
  function loop(now){
+ raf=0
+ if(document.hidden||lost||disposed)return
  const g=controls.poll(document.hasFocus()&&!document.hidden)
  if(g.used)hud.controller(true)
  else if(!g.connected)hud.controller(false)
@@ -418,13 +469,83 @@ function start([probes,map,norm,arm,bake,sky,hdr,insect,cast,footwear,motion,rus
  for(let i=0;i<count;i++)step(dt/count)
  render()
  }else{sound.update(false,state)}
- requestAnimationFrame(loop)
+ if(!document.hidden&&!lost&&!disposed)raf=requestAnimationFrame(loop)
  }
- addEventListener('resize',render)
+ function onResize(){
+   if(finger!==null)padRect=pad.getBoundingClientRect()
+   if(document.hidden||lost||disposed){dirtyResize=true;return}
+   render()
+ }
+ function onVisibility(){
+   if(document.hidden){
+     away();halt();sound.suspend()
+   }else if(!lost&&!disposed){
+     sound.resume()
+     if(dirtyResize){dirtyResize=false;render()}
+     schedule()
+   }
+ }
+ const canvas=display.renderer.domElement
+ function onContextLost(e){
+   e.preventDefault()
+   lost=true;away();halt();sound.suspend()
+ }
+ function onContextRestored(){
+   if(small)return
+   lost=false
+   if(disposed||document.hidden)return
+   sound.resume()
+   if(dirtyResize){dirtyResize=false;render()}
+   else if(state==='pause'||state==='intro'||state==='dead'||state==='won')render()
+   schedule()
+ }
+ function onPageHide(e){
+   if(e.persisted){
+     away();halt();sound.suspend()
+     return
+   }
+   disposed=true
+   halt()
+   removeEventListener('resize',onResize)
+   removeEventListener('blur',away)
+   document.removeEventListener('visibilitychange',onVisibility)
+   removeEventListener('pagehide',onPageHide)
+   removeEventListener('pageshow',onPageShow)
+   canvas.removeEventListener('webglcontextlost',onContextLost)
+   canvas.removeEventListener('webglcontextrestored',onContextRestored)
+   sound.dispose()
+   disposeScene()
+   display.dispose()
+ }
+ function onPageShow(e){
+   if(disposed||lost)return
+   sound.resume()
+   if(e.persisted&&!document.hidden){
+     if(dirtyResize){dirtyResize=false;render()}
+     schedule()
+   }
+ }
+ signal.throwIfAborted()
+ if(display.renderer.getContext().isContextLost())throw Error('WebGL context lost')
  if(small)small.settle(display.renderer,scene,bake,sky)
+ camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ display.renderer.setRenderTarget(display.target)
+ let compiled
+ try{compiled=display.renderer.compileAsync(scene,camera)}
+ finally{display.renderer.setRenderTarget(null)}
+ await compiled
+ signal.throwIfAborted()
+ if(display.renderer.getContext().isContextLost())throw Error('WebGL context lost')
  step(.01);render();$('#play').disabled=false;$('#label').textContent='Start crossing'
  const preview=$('#preview')
  preview.classList.add('ready')
  setTimeout(()=>preview.remove(),450)
- requestAnimationFrame(loop)
+ addEventListener('resize',onResize)
+ document.addEventListener('visibilitychange',onVisibility)
+ canvas.addEventListener('webglcontextlost',onContextLost)
+ canvas.addEventListener('webglcontextrestored',onContextRestored)
+ addEventListener('pagehide',onPageHide)
+ addEventListener('pageshow',onPageShow)
+ if(document.hidden){away();sound.suspend()}
+ else schedule()
 }

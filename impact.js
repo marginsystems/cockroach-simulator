@@ -22,11 +22,14 @@ export function imprint(scene,bug){
  const skin=bug.getObjectByProperty('isSkinnedMesh',true)
  const geometry=skin.geometry.clone(),vertices=new T.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3)
  geometry.setAttribute("position",vertices)
+ geometry.setAttribute("normal",new T.BufferAttribute(new Float32Array(vertices.count*3),3))
  geometry.deleteAttribute("tangent")
- geometry.deleteAttribute("normal")
+ geometry.deleteAttribute("skinIndex")
+ geometry.deleteAttribute("skinWeight")
  const dent=new T.Mesh(geometry,skin.material)
  dent.castShadow=dent.receiveShadow=true
  dent.visible=dent.frustumCulled=false
+ dent.updateMatrix();dent.matrixAutoUpdate=false
  scene.add(dent)
  const from=new Float32Array(vertices.count*3),to=from.slice(),v=new T.Vector3()
  let previous
@@ -34,6 +37,7 @@ export function imprint(scene,bug){
    // Snapshot the current gait in metres, including the heading and legs.
    bug.parent.updateMatrixWorld(true)
    dent.position.copy(p)
+   dent.updateMatrix()
    for(let i=0;i<vertices.count;i++){
      skin.getVertexPosition(i,v).applyMatrix4(skin.matrixWorld)
      const weight=pressure(v.x,v.z,hit)

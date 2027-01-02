@@ -6,7 +6,14 @@ export function walking(buf){
  return new T.AnimationClip('walk',1,[new T.VectorKeyframeTrack('DEF-hips.position',times,take(0,3)),...bones.map((name,i)=>new T.QuaternionKeyframeTrack(T.PropertyBinding.sanitizeNodeName(name)+'.quaternion',times,take(3+4*i,4)))])
 }
 export function prepare(root){
- root.traverse(o=>{o.name=o.name.replace(/^(man|woman)_/,'')})
+ root.traverse(o=>{
+   o.name=o.name.replace(/^(man|woman)_/,'')
+   if(o.isMesh&&o.morphTargetInfluences?.every(w=>w===0)){
+     o.geometry.morphAttributes={}
+     o.morphTargetInfluences=undefined
+     o.morphTargetDictionary=undefined
+   }
+ })
  return root
 }
 

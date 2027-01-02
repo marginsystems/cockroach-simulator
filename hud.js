@@ -10,6 +10,8 @@ function write(el,value){
 export function crossingHUD(){
  const track=$('course'),ghost=$('ghost'),split=$('split'),alert=$('alert')
  const danger=$('danger'),marker=$('marker'),boost=$('boost')
+ const dist=$('dist'),time=$('time'),progress=$('progress')
+ const energy=$('energy'),dashText=$('dashText'),chargeBox=$('charge')
  const hints=document.querySelectorAll('footer kbd')
  const keyboard=Array.from(hints,k=>k.textContent)
  const gamepad=['Stick','X','A','Y','Start','X']
@@ -20,6 +22,9 @@ export function crossingHUD(){
    return mark
  })
  let pad=false,taughtRing=false,taughtWater=false,waterUntil=0,ringUntil=0
+ let lastProgress='',lastCount=-1,lastGhostHidden,lastGhostLeft='',lastAhead
+ let lastCharge='',lastSpent,lastRefill,lastDangerRight,lastDangerOpacity
+ let lastMarkerHidden,lastMarkerEdge,lastMarkerLeftSide,lastMarkerX='',lastMarkerY=''
  function controller(on){
    if(on===pad)return
    pad=on
@@ -29,44 +34,72 @@ export function crossingHUD(){
  function reset(){
    waterUntil=ringUntil=0
    write(alert,'');write(split,'')
-   danger.style.opacity=0
-   ghost.hidden=true
+   if(lastDangerOpacity!==0){danger.style.opacity=0;lastDangerOpacity=0}
+   if(lastGhostHidden!==true){ghost.hidden=true;lastGhostHidden=true}
+   if(lastCount!==0){
+     for(let i=0;i<marks.length;i++)marks[i].classList.remove('passed')
+     lastCount=0
+   }
  }
  function update({p,remaining,elapsed,cool,bonus,race,best,first,wet,point,warning,notice}){
    const count=race.splits.length,at=race.splits[count-1]
-   write($('dist'),remaining.toFixed(2)+' m')
-   write($('time'),elapsed.toFixed(2)+' s')
-   $('progress').style.transform='scaleX('+clamp(-p.z/finish,0,1)+')'
-   for(let i=0;i<marks.length;i++)marks[i].classList.toggle('passed',i<count)
+   write(dist,remaining.toFixed(2)+' m')
+   write(time,elapsed.toFixed(2)+' s')
+   const prog='scaleX('+clamp(-p.z/finish,0,1)+')'
+   if(prog!==lastProgress){progress.style.transform=lastProgress=prog}
+   if(count!==lastCount){
+     for(let i=0;i<marks.length;i++)marks[i].classList.toggle('passed',i<count)
+     lastCount=count
+   }
    const previous=best?.at(elapsed)
-   ghost.hidden=previous===undefined
-   if(!ghost.hidden)ghost.style.left=previous*100+'%'
+   const hideGhost=previous===undefined
+   if(hideGhost!==lastGhostHidden){ghost.hidden=lastGhostHidden=hideGhost}
+   if(!hideGhost){
+     const gl=previous*100+'%'
+     if(gl!==lastGhostLeft){ghost.style.left=lastGhostLeft=gl}
+   }
    const delta=best&&count?at-best.splits[count-1]:0
-   split.classList.toggle('ahead',delta<-.005)
+   const ahead=delta<-.005
+   if(ahead!==lastAhead){split.classList.toggle('ahead',lastAhead=ahead)}
    write(split,count&&elapsed-at<1.1?
      'Lane '+count+' / '+marks.length+(best?'  ·  '+splitLabel(delta):''):
-     !ghost.hidden&&elapsed<1.8?'White tick  ·  Your best':'')
+     !hideGhost&&elapsed<1.8?'White tick  ·  Your best':'')
 
    const charge=1-cool/player.dashCooldown
-   $('energy').style.transform='scaleX('+charge+')'
+   const chargePct=100*charge+'%'
+   if(chargePct!==lastCharge){
+     lastCharge=chargePct
+     energy.style.transform='scaleX('+charge+')'
+     boost.style.setProperty('--charge',chargePct)
+   }
    const seconds=(Math.ceil(cool*10)/10).toFixed(1)
-   write($('dashText'),cool?'Dash in '+seconds:'Dash ready')
-   boost.classList.toggle('spent',cool>0)
-   boost.style.setProperty('--charge',100*charge+'%')
+   write(dashText,cool?'Dash in '+seconds:'Dash ready')
+   const spent=cool>0
+   if(spent!==lastSpent){boost.classList.toggle('spent',lastSpent=spent)}
    write(boost,cool?seconds+' s':'Dash')
    const refill=!cool&&elapsed-bonus<.75
-   $('charge').classList.toggle('refill',refill)
-   boost.classList.toggle('refill',refill)
+   if(refill!==lastRefill){
+     lastRefill=refill
+     chargeBox.classList.toggle('refill',refill)
+     boost.classList.toggle('refill',refill)
+     alert.classList.toggle('bonus',refill)
+   }
 
    // Direction is where the foot is coming from. Keep the centre clear.
-   danger.classList.toggle('right',warning.sign<0)
-   danger.style.opacity=warning.strength
+   const dangerRight=warning.sign<0
+   if(dangerRight!==lastDangerRight){danger.classList.toggle('right',lastDangerRight=dangerRight)}
+   if(warning.strength!==lastDangerOpacity){danger.style.opacity=lastDangerOpacity=warning.strength}
    const edge=Math.abs(point.x)>.94
-   marker.classList.toggle('edge',edge)
-   marker.classList.toggle('left',point.x<0)
-   marker.style.left=clamp(50+point.x*50,5,95)+'%'
-   marker.style.top=clamp(50-point.y*50,24,75)+'%'
-   marker.hidden=remaining<.42&&!edge
+   const hideMarker=remaining<.42&&!edge
+   if(hideMarker!==lastMarkerHidden){marker.hidden=lastMarkerHidden=hideMarker}
+   if(!hideMarker){
+     const leftSide=point.x<0
+     if(edge!==lastMarkerEdge){marker.classList.toggle('edge',lastMarkerEdge=edge)}
+     if(leftSide!==lastMarkerLeftSide){marker.classList.toggle('left',lastMarkerLeftSide=leftSide)}
+     const mx=clamp(50+point.x*50,5,95)+'%',my=clamp(50-point.y*50,24,75)+'%'
+     if(mx!==lastMarkerX){marker.style.left=lastMarkerX=mx}
+     if(my!==lastMarkerY){marker.style.top=lastMarkerY=my}
+   }
 
    // Each lesson retires after its first appearance, even across retries.
    if(first&&!taughtRing&&-p.z>.2){
@@ -75,7 +108,6 @@ export function crossingHUD(){
    if(first&&taughtRing&&!taughtWater&&wet&&!cool&&elapsed>=ringUntil){
      taughtWater=true;waterUntil=elapsed+1.6
    }
-   alert.classList.toggle('bonus',refill)
    write(alert,refill?texts.closeCall:
      remaining<1.1&&Math.abs(p.x)>.15?'Move '+(p.x>0?'left':'right')+' to '+texts.goal:
      notice||(elapsed<ringUntil?'Move when '+texts.ring[1]+' fades':

@@ -28,6 +28,8 @@ export function optics(canvas,scene,camera,look){
  const counts=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)
  const {samples,scale,fxaa}=smoothing(look,counts(gl.RGBA16F),counts(gl.DEPTH_COMPONENT24))
  const mirror=new T.PerspectiveCamera(),reflection=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType})
+ scene.matrixAutoUpdate=false
+ scene.matrixWorldNeedsUpdate=false
  scene.matrixWorldAutoUpdate=false
  reflection.resolveDepthBuffer=false
  const target=new T.WebGLRenderTarget(1,1,{samples,type:T.HalfFloatType,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType)})
@@ -102,5 +104,19 @@ export function optics(canvas,scene,camera,look){
  renderer.setRenderTarget(composite);renderer.render(post,screen)
  if(edges){renderer.setRenderTarget(null);renderer.render(edges,screen)}
  }
- return {renderer,draw,reflection,target}
+ let disposed=false
+ function dispose(){
+ if(disposed)return
+ disposed=true
+ removeEventListener('resize',resize)
+ reflection.dispose()
+ target.depthTexture?.dispose()
+ target.dispose()
+ composite?.dispose()
+ quad.dispose()
+ grade.dispose()
+ edges?.material.dispose()
+ renderer.dispose()
+ }
+ return {renderer,draw,reflection,target,dispose}
 }

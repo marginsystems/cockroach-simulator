@@ -39,7 +39,7 @@ export function soundtrack(){
  const decks=Object.fromEntries(Object.entries(dialogue).map(([key,list])=>[key,voiceDeck(key,list)]))
  let context,master,active=false,state,voice,next=0,quietUntil=0,deadline=Infinity,lastReaction=-Infinity
  function start(name,volume,rate=1,loop=false,pan=0){
-   if(!active||!buffers[name])return
+   if(!active||!context||context.state==='closed'||!buffers[name])return
    const source=context.createBufferSource(),gain=context.createGain()
    source.buffer=buffers[name]
    source.playbackRate.value=rate
@@ -56,18 +56,21 @@ export function soundtrack(){
  }
  function play(name,volume,rate,pan){if(volume>0)start(name,volume,rate,false,pan)}
  function fadeVoice(){
-   if(!voice)return
+   if(!voice||!context||context.state==='closed'){voice=null;return}
    voice.gain.setTargetAtTime(0,context.currentTime,.025)
    voice.source.stop(context.currentTime+.12)
    voice=null
  }
  async function load(name){
    if(buffers[name]||loading.has(name))return
+   const ctx=context
+   if(!ctx||ctx.state==='closed')return
    loading.add(name)
    try{
      const response=await fetch('./'+name+'.mp3')
      if(!response.ok)throw Error(response.status)
-     buffers[name]=await context.decodeAudioData(await response.arrayBuffer())
+     if(context!==ctx||ctx.state==='closed')return
+     buffers[name]=await ctx.decodeAudioData(await response.arrayBuffer())
    }catch(error){console.warn('Skipping sound',name,error)}
    finally{loading.delete(name)}
  }
@@ -89,8 +92,29 @@ export function soundtrack(){
    names.forEach(load)
    for(const deck of Object.values(decks))load(deck.peek())
  }
+ function suspend(){
+   if(context&&context.state!=='closed')context.suspend().catch(()=>{})
+ }
+ function resume(){
+   if(active&&context&&context.state!=='running'&&context.state!=='closed')context.resume().catch(()=>{})
+ }
+ function dispose(){
+   if(!context)return
+   active=false
+   const ctx=context
+   context=master=voice=null
+   if(ctx.state!=='closed')ctx.close().catch(()=>{})
+ }
+ function setLoop(name,gain,now){
+   loops[name]??=start(name,0,1,true)
+   const loop=loops[name]
+   if(loop&&loop.level!==gain){
+     loop.level=gain
+     loop.gain.setTargetAtTime(gain,now,name==='run'?.035:.12)
+   }
+ }
  function update(moving,mode){
-   if(!active)return
+   if(!active||!context||context.state==='closed')return
    const now=context.currentTime,playing=mode==='play'
    if(mode!==state){
      const impact=mode==='impact',won=mode==='won'
@@ -104,15 +128,10 @@ export function soundtrack(){
      }else if(!playing&&mode!=='dead')next=Infinity
      state=mode
    }
-   for(const [name,gain] of [['city',playing?volume.city:.09],['chatter',playing?volume.chatter:.035],['run',moving?volume.run:0]]){
-     loops[name]??=start(name,0,1,true)
-     const loop=loops[name]
-     if(loop&&loop.level!==gain){
-       loop.level=gain
-       loop.gain.setTargetAtTime(gain,now,name==='run'?.035:.12)
-     }
-   }
-   if(now<next||!playing&&!['won','impact','dead'].includes(mode))return
+   setLoop('city',playing?volume.city:.09,now)
+   setLoop('chatter',playing?volume.chatter:.035,now)
+   setLoop('run',moving?volume.run:0,now)
+   if(now<next||!playing&&mode!=='won'&&mode!=='impact'&&mode!=='dead')return
    const deck=playing?decks.street:mode==='won'?decks.win:decks.impact
    const name=deck.peek()
    if(now<=deadline&&loading.has(name)){next=now+.25;return}
@@ -122,5 +141,5 @@ export function soundtrack(){
    if(voice)quietUntil=now+buffers[name].duration+9+Math.random()*7
    next=playing?(voice?quietUntil:now+2):Infinity
  }
- return {toggle,play,update}
+ return {toggle,play,update,suspend,resume,dispose}
 }

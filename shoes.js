@@ -65,11 +65,12 @@ function build(shoe,female,index,skin){
 // One real-world scan, two feet, one skinned draw. Preserve the source UVs
 // and normals. Mirroring one axis also reverses the winding of every face.
 function pair(source,shoe,female){
+ const needLocal=!!finishes[+source.name.slice(4)]
  const sides=[-1,1].map(side=>{
    const geo=source.geometry.clone()
    const bone=shoe.skeleton.bones.findIndex(b=>b.name==='DEF-foot'+(side<0?'R':'L'))
    if(bone<0)throw Error('Missing foot bone')
-   geo.setAttribute('localShoe',geo.attributes.position.clone())
+   if(needLocal)geo.setAttribute('localShoe',geo.attributes.position.clone())
    geo.scale(side*(female?.93:1),1,female?.94:1)
    geo.translate(side*(female?111:91),0,female?-77:-88).scale(.001,.001,.001)
    if(side<0){
@@ -105,7 +106,14 @@ const finishes=[
  `if(foot.y<25.&&diffuseColor.r>diffuseColor.g*1.18)diffuseColor.rgb=vec3(.52);`,
  '', '', '', '', ''
 ]
+const scanMaterials=new WeakMap(),openMaterials=[]
+function openMaterial(index){
+ const k=+isPump(index)
+ return openMaterials[k]??=new T.MeshStandardMaterial({vertexColors:true,roughness:k?.35:.62})
+}
 function scanMaterial(source,index){
+ const cached=scanMaterials.get(source)
+ if(cached)return cached
  const material=source.material.clone()
  material.map.anisotropy=16
  for(const map of [material.normalMap,material.roughnessMap,material.aoMap])if(map)map.anisotropy=16
@@ -117,6 +125,7 @@ function scanMaterial(source,index){
      shader.fragmentShader='varying vec3 foot;\n'+shader.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{'+finish+'}')
    }
  }
+ scanMaterials.set(source,material)
  return material
 }
 export function fit(shoe,female,index,skin=0xcc9572,scans){
@@ -124,7 +133,7 @@ export function fit(shoe,female,index,skin=0xcc9572,scans){
  const key=index+':'+female+':'+(open?skin:0)
  if(!cache.has(key)){
    if(open){
-     cache.set(key,{geometry:build(shoe,female,index,skin),material:new T.MeshStandardMaterial({vertexColors:true,roughness:isPump(index)?.35:.62})})
+     cache.set(key,{geometry:build(shoe,female,index,skin),material:openMaterial(index)})
    }else{
      const source=scans.getObjectByName('scan'+index)
      cache.set(key,{geometry:pair(source,shoe,female),material:scanMaterial(source,index)})
@@ -133,17 +142,27 @@ export function fit(shoe,female,index,skin=0xcc9572,scans){
  Object.assign(shoe,cache.get(key))
 }
 
+const tucked=new WeakMap()
 export function tuck(trousers,female,index){
  const cropped=index>=collars.length
  const cuff=isPump(index)?.186:.133
  const height=collars[index]??cuff,tall=height>.13
- const geometry=trousers.geometry=trousers.geometry.clone()
- const a=geometry.attributes.position
- for(let i=0;i<a.count;i++){
-   const x=a.getX(i),y=a.getY(i),z=a.getZ(i)
-   let hem=y
-   if(cropped)hem=y+Math.max(0,cuff-y)*.91
-   const taper=(tall?.56:.24)*(1-T.MathUtils.smoothstep(y,height*.7,height+.055))
-   a.setXYZ(i,T.MathUtils.lerp(x,Math.sign(x)*(female?.111:.091),taper),hem,T.MathUtils.lerp(z,female?-.077:-.088,taper))
+ const base=trousers.geometry
+ let byShape=tucked.get(base)
+ if(!byShape)tucked.set(base,byShape=new Map())
+ const key=(+female)+':'+(+cropped)+':'+height
+ let geometry=byShape.get(key)
+ if(!geometry){
+   geometry=base.clone()
+   const a=geometry.attributes.position
+   for(let i=0;i<a.count;i++){
+     const x=a.getX(i),y=a.getY(i),z=a.getZ(i)
+     let hem=y
+     if(cropped)hem=y+Math.max(0,cuff-y)*.91
+     const taper=(tall?.56:.24)*(1-T.MathUtils.smoothstep(y,height*.7,height+.055))
+     a.setXYZ(i,T.MathUtils.lerp(x,Math.sign(x)*(female?.111:.091),taper),hem,T.MathUtils.lerp(z,female?-.077:-.088,taper))
+   }
+   byShape.set(key,geometry)
  }
+ trousers.geometry=geometry
 }

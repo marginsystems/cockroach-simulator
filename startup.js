@@ -39,6 +39,10 @@ export async function launch({canvas,download,game,report,failed,look=LOOKS.full
  const controller=new AbortController()
  const {signal}=controller
  const urls=new Map()
+ function release(){
+   for(const url of urls.values())URL.revokeObjectURL(url)
+   urls.clear()
+ }
  try{
    if(canvas)await requireGraphics(canvas,look)
    const [,module]=await Promise.all([
@@ -47,11 +51,12 @@ export async function launch({canvas,download,game,report,failed,look=LOOKS.full
    ])
    report('Preparing street')
    const resolve=name=>urls.get(name.replace(/^\.\//,''))??name
+   resolve.release=release
    await deadline(module.load(resolve,signal,look),30000,'Street preparation')
  }catch(error){
    controller.abort()
    failed(error)
  }finally{
-   for(const url of urls.values())URL.revokeObjectURL(url)
+   release()
  }
 }
